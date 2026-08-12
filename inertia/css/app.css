@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-heading: 'Cinzel', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  /* Parchment / stone base */
+  --color-parchment-100: #f4ecd8;
+  --color-parchment-200: #e8dcc0;
+  --color-parchment-300: #d8c8a3;
+  --color-stone-700: #4a3826;
+  --color-stone-800: #362a1c;
+  --color-stone-900: #2b2118;
+
+  /* Bronze / gold accent */
+  --color-bronze-400: #d9b25f;
+  --color-bronze-500: #c9a227;
+  --color-bronze-600: #a3801d;
+
+  /* Player colors */
+  --color-team-blue: #3b6ea5;
+  --color-team-blue-dark: #274a70;
+  --color-team-red: #a53b3b;
+  --color-team-red-dark: #702727;
+
+  /* Status */
+  --color-forest-500: #4c7a3f;
+  --color-danger-500: #b23b3b;
+}
+
+@layer base {
+  body {
+    @apply bg-stone-900 text-parchment-100;
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: 0.02em;
+  }
+}
+
+@layer components {
+  .aoe-panel {
+    @apply bg-stone-800 border-2 border-bronze-500 rounded-md shadow-lg shadow-black/40;
+  }
+
+  .aoe-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm border border-bronze-600
+      bg-gradient-to-b from-bronze-500 to-bronze-600 px-4 py-2 font-heading text-stone-900
+      font-semibold tracking-wide shadow-sm transition
+      hover:from-bronze-400 hover:to-bronze-500 active:translate-y-px
+      disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:from-bronze-500 disabled:hover:to-bronze-600;
+  }
+
+  .aoe-button-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm border-2 border-bronze-500
+      bg-transparent px-4 py-2 font-heading text-bronze-400 font-semibold tracking-wide transition
+      hover:bg-bronze-500/10 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .aoe-input {
+    @apply rounded-sm border border-stone-700 bg-stone-900 px-3 py-2 text-parchment-100
+      placeholder:text-parchment-300/40 focus:border-bronze-500 focus:outline-none;
+  }
+}
