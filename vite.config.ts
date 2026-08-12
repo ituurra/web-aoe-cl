@@ -5,6 +5,8 @@ import inertia from '@adonisjs/inertia/client'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 
+const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -21,5 +23,15 @@ export default defineConfig({
     alias: {
       '~/': `${getDirname(import.meta.url)}/inertia/`,
     },
+  },
+
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: renderHost ? [renderHost] : ['localhost'],
+  },
+
+  preview: {
+    host: '0.0.0.0',
+    allowedHosts: renderHost ? [renderHost] : ['localhost'],
   },
 })

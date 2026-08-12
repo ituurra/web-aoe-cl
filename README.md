@@ -48,6 +48,10 @@ Variables importantes:
 | `ALLOW_DEV_LOGIN` | `true` habilita el login de prueba sin Steam. **Debe ser `false` en producción** |
 | `APP_KEY` | Clave de sesión. Genérala con `node ace generate:key` |
 
+Si usas MongoDB Atlas y `mongodb+srv://...` te da `querySrv ECONNREFUSED` en Node,
+usa la cadena estándar con hosts explícitos en lugar del formato SRV. Atlas
+expone esos hosts en la pestaña de conexión para drivers.
+
 ## Carga inicial de datos
 
 ```bash
@@ -165,3 +169,7 @@ node bin/server.js
 
 Antes de desplegar: pon `ALLOW_DEV_LOGIN=false`, genera un `APP_KEY` nuevo y
 apunta `APP_URL` al dominio real (Steam valida que la vuelta coincida).
+
+Si lo despliegas en Render, define también `HOST=0.0.0.0`. Si queda en
+`localhost`, el servidor arranca pero Render no puede detectarlo ni enrutarle
+tráfico.
