@@ -166,7 +166,7 @@ class PlayerService {
 
   async getRanking(mode: GameMode) {
     const field = ELO_FIELD[mode]
-    return Player.find({}).sort({ [field]: -1 }).lean()
+    return Player.find({ isTestUser: { $ne: true } }).sort({ [field]: -1 }).lean()
   }
 
   async setElo(userId: string, mode: GameMode, elo: number) {

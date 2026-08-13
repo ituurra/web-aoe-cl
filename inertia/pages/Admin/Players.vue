@@ -39,6 +39,11 @@ function toggleAdmin(userId: string) {
 function kick(userId: string) {
   router.post('/admin/players/kick', { userId }, { preserveScroll: true })
 }
+
+function deletePlayer(userId: string) {
+  if (!confirm('¿Borrar este jugador? Esta acción no se puede deshacer.')) return
+  router.post('/admin/players/delete', { userId }, { preserveScroll: true })
+}
 </script>
 
 <template>
@@ -115,6 +120,14 @@ function kick(userId: string) {
                   @click="toggleAdmin(p.userId)"
                 >
                   {{ p.isAdmin ? 'Quitar admin' : 'Hacer admin' }}
+                </button>
+                <button
+                  v-if="p.userId !== me?.userId"
+                  type="button"
+                  class="text-danger-500 hover:underline"
+                  @click="deletePlayer(p.userId)"
+                >
+                  Borrar jugador
                 </button>
               </div>
             </td>

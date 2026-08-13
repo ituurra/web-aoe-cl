@@ -59,6 +59,7 @@ router
     router.post('/players/elo', [AdminPlayersController, 'setElo'])
     router.post('/players/toggle-admin', [AdminPlayersController, 'toggleAdmin'])
     router.post('/players/kick', [AdminPlayersController, 'kickFromQueue'])
+    router.post('/players/delete', [AdminPlayersController, 'deletePlayer'])
 
     router.get('/matches', [AdminMatchesController, 'index']).as('admin.matches')
     router.post('/matches/:gameNumber/fix', [AdminMatchesController, 'fixResult'])

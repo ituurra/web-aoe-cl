@@ -3,6 +3,7 @@ import { Player } from '#models/player'
 import type { GameMode } from '#models/player'
 import playerService from '#services/player_service'
 import queueService from '#services/queue_service'
+import matchService from '#services/match_service'
 
 export default class AdminPlayersController {
   async index({ inertia }: HttpContext) {
@@ -57,6 +58,41 @@ export default class AdminPlayersController {
 
     if (!mode) session.flash('error', 'Ese jugador no estaba en ninguna cola.')
 
+    return response.redirect().back()
+  }
+
+  async deletePlayer({ request, response, session, player }: HttpContext) {
+    const userId = request.input('userId')
+
+    if (userId === player!.userId) {
+      session.flash('error', 'No puedes borrarte a ti mismo.')
+      return response.redirect().back()
+    }
+
+    const target = await playerService.findById(userId)
+    if (!target) return response.notFound('Jugador no encontrado.')
+
+    if (playerService.isConfiguredAdmin(userId)) {
+      session.flash(
+        'error',
+        `${target.displayName} es administrador permanente (definido en ADMIN_DISCORD_IDS). No se puede borrar desde el panel.`
+      )
+      return response.redirect().back()
+    }
+
+    const ongoing = await matchService.findOngoingForPlayer(userId)
+    if (ongoing) {
+      session.flash(
+        'error',
+        'No se puede borrar un jugador que está en una partida en curso.'
+      )
+      return response.redirect().back()
+    }
+
+    queueService.kick(userId)
+    await Player.deleteOne({ userId })
+
+    session.flash('success', 'Jugador borrado correctamente.')
     return response.redirect().back()
   }
 }

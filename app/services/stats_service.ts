@@ -48,7 +48,7 @@ class StatsService {
    */
   async forAllPlayers(): Promise<PlayerStats[]> {
     const [players, matches] = await Promise.all([
-      Player.find({}).lean(),
+      Player.find({ isTestUser: { $ne: true } }).lean(),
       // Solo partidas con resultado: las canceladas (winner 0) no cuentan.
       Match.find({ status: 'completed', winner: { $in: [1, 2] } })
         .sort({ game_number: 1 })
