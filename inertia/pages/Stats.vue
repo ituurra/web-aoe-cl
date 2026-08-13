@@ -15,9 +15,7 @@ interface PlayerStats extends ModeStats {
   userId: string
   displayName: string
   avatar: string | null
-  eloSolo: number
   eloTeam: number
-  solo: ModeStats
   team: ModeStats
   lastPlayedAt: string | null
 }
@@ -27,29 +25,19 @@ const props = defineProps<{
   totals: { players: number; matches: number }
 }>()
 
-type Scope = 'all' | 'solo' | 'team'
 type SortKey = 'games' | 'wins' | 'losses' | 'winRate' | 'elo' | 'streak'
 
-const scope = ref<Scope>('all')
 const sortKey = ref<SortKey>('games')
 const sortDesc = ref(true)
 const search = ref('')
-/** Oculta a quien no ha jugado, para que la tabla no se llene de ceros. */
 const onlyPlayed = ref(false)
 
-const SCOPES = [
-  { key: 'all' as const, label: 'Todo' },
-  { key: 'solo' as const, label: '1v1' },
-  { key: 'team' as const, label: 'Equipos' },
-]
-
-/** Las cifras del modo elegido; en "Todo" van las acumuladas. */
 function statsOf(p: PlayerStats): ModeStats {
-  return scope.value === 'all' ? p : p[scope.value]
+  return p.team
 }
 
 function eloOf(p: PlayerStats): number {
-  return scope.value === 'team' ? p.eloTeam : p.eloSolo
+  return p.eloTeam
 }
 
 function valueOf(p: PlayerStats, key: SortKey): number {
@@ -94,7 +82,6 @@ function streakClass(streak: number) {
   return streak > 0 ? 'text-forest-500' : 'text-danger-500'
 }
 
-/** Barra de victorias/derrotas. */
 function barWidth(p: PlayerStats) {
   const s = statsOf(p)
   return s.games === 0 ? 0 : (s.wins / s.games) * 100
@@ -120,12 +107,12 @@ function formatDate(iso: string | null) {
 </script>
 
 <template>
-  <Head title="Estadísticas" />
+  <Head title="Estadísticas de equipos" />
 
   <AppLayout>
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="font-heading text-3xl font-bold text-bronze-400">Estadísticas</h1>
+        <h1 class="font-heading text-3xl font-bold text-bronze-400">Estadísticas de equipos</h1>
         <p class="mt-1 text-sm text-parchment-300">
           {{ totals.players }} jugadores · {{ totals.matches }} partidas con resultado
         </p>
@@ -143,23 +130,6 @@ function formatDate(iso: string | null) {
           <input v-model="onlyPlayed" type="checkbox" class="accent-bronze-500" />
           Solo con partidas
         </label>
-
-        <div class="flex overflow-hidden rounded-sm border-2 border-bronze-600">
-          <button
-            v-for="s in SCOPES"
-            :key="s.key"
-            type="button"
-            class="px-3 py-1.5 text-sm font-semibold transition"
-            :class="
-              scope === s.key
-                ? 'bg-bronze-500 text-stone-900'
-                : 'bg-stone-800 text-parchment-200 hover:bg-stone-700'
-            "
-            @click="scope = s.key"
-          >
-            {{ s.label }}
-          </button>
-        </div>
       </div>
     </div>
 
@@ -243,10 +213,5 @@ function formatDate(iso: string | null) {
         </table>
       </div>
     </div>
-
-    <p class="mt-3 text-xs text-parchment-300">
-      Las partidas canceladas no cuentan. La racha muestra victorias (V) o derrotas (D) seguidas.
-      Pulsa una columna para ordenar.
-    </p>
   </AppLayout>
 </template>

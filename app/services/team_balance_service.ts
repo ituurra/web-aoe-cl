@@ -10,16 +10,11 @@
 | W_TECHO evita que los dos jugadores mas fuertes caigan en el mismo equipo.
 */
 
-import type { GameMode } from '#models/player'
-
 const W_SUMA = 1.0
 const W_TECHO = 0.5
 const BALANCE_ITERATIONS = 5000
 
-export const VALID_COUNTS: Record<GameMode, number[]> = {
-  solo: [2],
-  team: [4, 6, 8],
-}
+export const VALID_COUNTS = [4, 6, 8]
 
 export interface QueuedPlayer {
   id: string
@@ -47,13 +42,9 @@ function shuffle<T>(items: T[]): T[] {
   return arr
 }
 
-export function makeTeams(mode: GameMode, players: QueuedPlayer[]): [string[], string[]] {
-  if (!VALID_COUNTS[mode].includes(players.length)) {
+export function makeTeams(players: QueuedPlayer[]): [string[], string[]] {
+  if (!VALID_COUNTS.includes(players.length)) {
     throw new Error('Cantidad invalida de jugadores')
-  }
-
-  if (mode === 'solo') {
-    return [[players[0].id], [players[1].id]]
   }
 
   let bestCost = Number.POSITIVE_INFINITY

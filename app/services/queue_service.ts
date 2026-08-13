@@ -21,16 +21,13 @@ export interface QueueEntry extends QueuedPlayer {
 }
 
 export interface QueueState {
-  solo: Array<{ userId: string; displayName: string; avatar: string | null; elo: number }>
   team: Array<{ userId: string; displayName: string; avatar: string | null; elo: number }>
-  /** Si cada cola tiene ahora mismo un tamano con el que se puede lanzar. */
-  canStart: Record<GameMode, boolean>
+  /** Si la cola tiene ahora mismo un tamano con el que se puede lanzar. */
+  canStart: boolean
 }
 
-const MODES: GameMode[] = ['solo', 'team']
-
 class QueueService {
-  private queues: Record<GameMode, QueueEntry[]> = { solo: [], team: [] }
+  private queue: QueueEntry[] = []
 
   /**
    * Serializa una entrada en cola sin exponer detalles internos.
@@ -46,41 +43,37 @@ class QueueService {
 
   getState(): QueueState {
     return {
-      solo: this.queues.solo.map((e) => this.serialize(e)),
-      team: this.queues.team.map((e) => this.serialize(e)),
-      canStart: { solo: this.canStart('solo'), team: this.canStart('team') },
+      team: this.queue.map((e) => this.serialize(e)),
+      canStart: this.canStart(),
     }
   }
 
   /** Tamano maximo de la cola de un modo. */
-  cap(mode: GameMode): number {
-    const counts = VALID_COUNTS[mode]
-    return counts[counts.length - 1]
+  cap(): number {
+    return VALID_COUNTS[VALID_COUNTS.length - 1]
   }
 
-  isInQueue(mode: GameMode, userId: string): boolean {
-    return this.queues[mode].some((p) => p.id === userId)
+  isInQueue(userId: string): boolean {
+    return this.queue.some((p) => p.id === userId)
   }
 
   private broadcastState() {
     transmit.broadcast('queue', { state: this.getState() } as any)
   }
 
-  async join(mode: GameMode, userId: string) {
+  async join(userId: string) {
     const player = await playerService.findById(userId)
     if (!player) throw new Error('Debes registrarte antes de entrar a la cola.')
 
-    for (const m of MODES) {
-      if (this.isInQueue(m, userId)) throw new Error('Ya estas en una cola.')
+    if (this.isInQueue(userId)) throw new Error('Ya estas en la cola.')
+
+    if (this.queue.length >= this.cap()) {
+      throw new Error(`La cola ya esta llena (${this.cap()}).`)
     }
 
-    if (this.queues[mode].length >= this.cap(mode)) {
-      throw new Error(`La cola de este modo ya esta llena (${this.cap(mode)}).`)
-    }
-
-    this.queues[mode].push({
+    this.queue.push({
       id: userId,
-      elo: playerService.eloOf(player, mode),
+      elo: playerService.eloOf(player, 'team'),
       displayName: player.displayName,
       avatar: player.avatar ?? null,
     })
@@ -91,43 +84,40 @@ class QueueService {
   }
 
   /** Si la cola de ese modo tiene un tamano con el que se puede jugar. */
-  canStart(mode: GameMode): boolean {
-    return VALID_COUNTS[mode].includes(this.queues[mode].length)
+  canStart(): boolean {
+    return VALID_COUNTS.includes(this.queue.length)
   }
 
-  leave(mode: GameMode, userId: string) {
-    const index = this.queues[mode].findIndex((p) => p.id === userId)
+  leave(userId: string) {
+    const index = this.queue.findIndex((p) => p.id === userId)
     if (index === -1) return false
 
-    this.queues[mode].splice(index, 1)
+    this.queue.splice(index, 1)
     this.broadcastState()
     return true
   }
 
   /** Saca a un jugador de cualquier cola (uso de admin). */
   kick(userId: string): GameMode | null {
-    for (const mode of MODES) {
-      if (this.leave(mode, userId)) return mode
-    }
-    return null
+    return this.leave(userId) ? 'team' : null
   }
 
-  reset(mode: GameMode) {
-    this.queues[mode] = []
+  reset() {
+    this.queue = []
   }
 
   /**
    * Lanza la partida. Solo puede hacerlo alguien que este en esa cola, igual
    * que el boton "14!" del bot de Discord. Devuelve el numero de partida.
    */
-  async start(mode: GameMode, userId: string): Promise<number> {
-    if (!this.isInQueue(mode, userId)) {
+  async start(userId: string): Promise<number> {
+    if (!this.isInQueue(userId)) {
       throw new Error('Solo los jugadores de la cola pueden lanzar la partida.')
     }
 
-    const players = [...this.queues[mode]]
-    if (!VALID_COUNTS[mode].includes(players.length)) {
-      const validos = VALID_COUNTS[mode].join(', ')
+    const players = [...this.queue]
+    if (!VALID_COUNTS.includes(players.length)) {
+      const validos = VALID_COUNTS.join(', ')
       throw new Error(
         `Hacen falta ${validos} jugadores para lanzar. Ahora hay ${players.length}.`
       )
@@ -135,16 +125,16 @@ class QueueService {
 
     // Se vacia la cola antes de trabajar para que dos jugadores que pulsan
     // "Lanzar" a la vez no puedan crear la misma partida dos veces.
-    this.reset(mode)
+    this.reset()
 
     try {
-      const [team1Ids, team2Ids] = makeTeams(mode, players)
-      const mapName = await mapRotationService.assignMap(mode)
+      const [team1Ids, team2Ids] = makeTeams(players)
+      const mapName = await mapRotationService.assignMap('team')
 
       const nameOf = (id: string) => players.find((p) => p.id === id)?.displayName ?? id
 
       const match = await matchService.create({
-        mode,
+        mode: 'team',
         map: mapName,
         team1: team1Ids.map((id) => ({ id, name: nameOf(id) })),
         team2: team2Ids.map((id) => ({ id, name: nameOf(id) })),
@@ -160,7 +150,7 @@ class QueueService {
       return match.game_number
     } catch (error) {
       // Si algo falla, los jugadores vuelven a la cola en vez de perderse.
-      this.queues[mode] = players
+      this.queue = players
       throw error
     }
   }

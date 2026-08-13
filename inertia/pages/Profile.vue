@@ -4,7 +4,6 @@ import AppLayout from '~/layouts/AppLayout.vue'
 
 interface HistoryEntry {
   gameNumber: number
-  mode: 'solo' | 'team'
   map: string
   won: boolean
   eloChange: number | null
@@ -22,11 +21,10 @@ defineProps<{
     displayName: string
     avatar: string | null
     profileUrl: string | null
-    eloSolo: number
     eloTeam: number
   }
   history: HistoryEntry[]
-  stats: { solo: ModeStats; team: ModeStats }
+  stats: { team: ModeStats }
 }>()
 
 function winRate(stats: ModeStats) {
@@ -61,32 +59,24 @@ function winRate(stats: ModeStats) {
         </div>
       </header>
 
-      <div class="mt-5 grid gap-4 sm:grid-cols-2">
-        <div
-          v-for="mode in [
-            { key: 'solo' as const, label: '1v1', elo: profile.eloSolo },
-            { key: 'team' as const, label: 'Equipos', elo: profile.eloTeam },
-          ]"
-          :key="mode.key"
-          class="rounded-sm border border-stone-700 px-4 py-3"
-        >
-          <p class="font-heading text-lg text-parchment-100">{{ mode.label }}</p>
-          <p class="mt-1 font-heading text-3xl text-bronze-400">{{ mode.elo }}</p>
+      <div class="mt-5 max-w-sm">
+        <div class="rounded-sm border border-stone-700 px-4 py-3">
+          <p class="font-heading text-lg text-parchment-100">Equipos</p>
+          <p class="mt-1 font-heading text-3xl text-bronze-400">{{ profile.eloTeam }}</p>
           <p class="mt-2 text-sm text-parchment-300">
-            {{ stats[mode.key].games }} partidas · {{ stats[mode.key].wins }}V
-            {{ stats[mode.key].losses }}D · {{ winRate(stats[mode.key]) }}
+            {{ stats.team.games }} partidas · {{ stats.team.wins }}V
+            {{ stats.team.losses }}D · {{ winRate(stats.team) }}
           </p>
         </div>
       </div>
 
-      <h2 class="mt-8 font-heading text-xl text-bronze-400">Historial</h2>
+      <h2 class="mt-8 font-heading text-xl text-bronze-400">Historial de partidas</h2>
 
       <table class="mt-3 w-full text-sm">
         <thead>
           <tr class="text-left text-parchment-300">
             <th class="w-20 py-2 font-medium">#</th>
             <th class="py-2 font-medium">Mapa</th>
-            <th class="w-24 py-2 font-medium">Modo</th>
             <th class="w-24 py-2 font-medium">Resultado</th>
             <th class="w-20 py-2 text-right font-medium">ELO</th>
           </tr>
@@ -99,7 +89,6 @@ function winRate(stats: ModeStats) {
               </Link>
             </td>
             <td class="py-2 text-parchment-100">{{ entry.map }}</td>
-            <td class="py-2 text-parchment-300">{{ entry.mode === 'solo' ? '1v1' : 'Equipos' }}</td>
             <td class="py-2" :class="entry.won ? 'text-forest-500' : 'text-danger-500'">
               {{ entry.won ? 'Victoria' : 'Derrota' }}
             </td>
@@ -112,7 +101,7 @@ function winRate(stats: ModeStats) {
           </tr>
 
           <tr v-if="!history.length">
-            <td colspan="5" class="py-8 text-center text-parchment-300">
+            <td colspan="4" class="py-8 text-center text-parchment-300">
               Todavía no jugó ninguna partida.
             </td>
           </tr>

@@ -1,14 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import type { GameMode } from '#models/player'
 import queueService from '#services/queue_service'
 import matchService from '#services/match_service'
-
-const MODES: GameMode[] = ['solo', 'team']
-
-function parseMode(value: string): GameMode {
-  if (!MODES.includes(value as GameMode)) throw new Error('Modo invalido')
-  return value as GameMode
-}
 
 export default class QueueController {
   async show({ inertia, player }: HttpContext) {
@@ -22,8 +14,10 @@ export default class QueueController {
 
   async join({ params, response, session, player }: HttpContext) {
     try {
-      const mode = parseMode(params.mode)
-      await queueService.join(mode, player!.userId)
+      if (params.mode && params.mode !== 'team') {
+        throw new Error('Modo invalido')
+      }
+      await queueService.join(player!.userId)
     } catch (error) {
       session.flash('error', error.message)
     }
@@ -34,8 +28,10 @@ export default class QueueController {
   /** Lanza la partida. Solo puede hacerlo alguien que este en esa cola. */
   async start({ params, response, session, player }: HttpContext) {
     try {
-      const mode = parseMode(params.mode)
-      const gameNumber = await queueService.start(mode, player!.userId)
+      if (params.mode && params.mode !== 'team') {
+        throw new Error('Modo invalido')
+      }
+      const gameNumber = await queueService.start(player!.userId)
       return response.redirect(`/matches/${gameNumber}`)
     } catch (error) {
       session.flash('error', error.message)
@@ -45,8 +41,10 @@ export default class QueueController {
 
   async leave({ params, response, session, player }: HttpContext) {
     try {
-      const mode = parseMode(params.mode)
-      queueService.leave(mode, player!.userId)
+      if (params.mode && params.mode !== 'team') {
+        throw new Error('Modo invalido')
+      }
+      queueService.leave(player!.userId)
     } catch (error) {
       session.flash('error', error.message)
     }

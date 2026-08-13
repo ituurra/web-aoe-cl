@@ -7,7 +7,6 @@ interface AdminPlayer {
   userId: string
   displayName: string
   avatar: string | null
-  eloSolo: number
   eloTeam: number
   isAdmin: boolean
   isTestUser: boolean
@@ -16,7 +15,6 @@ interface AdminPlayer {
 const props = defineProps<{
   players: AdminPlayer[]
   queue: {
-    solo: Array<{ userId: string }>
     team: Array<{ userId: string }>
   }
 }>()
@@ -24,16 +22,14 @@ const props = defineProps<{
 const page = usePage()
 const me = computed(() => page.props.player as any)
 
-const edits = reactive<Record<string, { solo: number; team: number }>>(
-  Object.fromEntries(props.players.map((p) => [p.userId, { solo: p.eloSolo, team: p.eloTeam }]))
+const edits = reactive<Record<string, { team: number }>>(
+  Object.fromEntries(props.players.map((p) => [p.userId, { team: p.eloTeam }]))
 )
 
-const queuedIds = computed(
-  () => new Set([...props.queue.solo, ...props.queue.team].map((p) => p.userId))
-)
+const queuedIds = computed(() => new Set(props.queue.team.map((p) => p.userId)))
 
-function setElo(userId: string, mode: 'solo' | 'team') {
-  router.post('/admin/players/elo', { userId, mode, elo: edits[userId][mode] }, { preserveScroll: true })
+function setElo(userId: string) {
+  router.post('/admin/players/elo', { userId, mode: 'team', elo: edits[userId].team }, { preserveScroll: true })
 }
 
 function toggleAdmin(userId: string) {
@@ -52,14 +48,13 @@ function kick(userId: string) {
     <div class="aoe-panel px-6 py-5">
       <h1 class="font-heading text-2xl text-bronze-400">Jugadores</h1>
       <p class="mt-1 text-sm text-parchment-300">
-        Ajusta el ELO de cada modo por separado. Un 1v1 nunca cambia el ELO de equipos.
+        Ajusta el ELO de equipos y administra la cola activa.
       </p>
 
       <table class="mt-5 w-full text-sm">
         <thead>
           <tr class="text-left text-parchment-300">
             <th class="py-2 font-medium">Jugador</th>
-            <th class="w-40 py-2 font-medium">ELO 1v1</th>
             <th class="w-40 py-2 font-medium">ELO Equipos</th>
             <th class="w-48 py-2 font-medium">Acciones</th>
           </tr>
@@ -86,17 +81,17 @@ function kick(userId: string) {
               </div>
             </td>
 
-            <td v-for="mode in ['solo', 'team'] as const" :key="mode" class="py-2">
+            <td class="py-2">
               <div class="flex items-center gap-1">
                 <input
-                  v-model.number="edits[p.userId][mode]"
+                  v-model.number="edits[p.userId].team"
                   type="number"
                   class="aoe-input w-20 py-1"
                 />
                 <button
                   type="button"
                   class="text-xs text-bronze-400 hover:underline"
-                  @click="setElo(p.userId, mode)"
+                  @click="setElo(p.userId)"
                 >
                   Guardar
                 </button>

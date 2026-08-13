@@ -31,7 +31,7 @@ const player = computed(() => page.props.player as { displayName: string; userId
           </h1>
 
           <p class="mt-3 text-parchment-200">
-            Matchmaking con ELO propio para 1v1 y partidas por equipos.
+            Matchmaking con ELO propio para partidas por equipos.
           </p>
           <p class="mt-1 text-sm text-parchment-300">
             Comunidad chilena de Age of Empires II
@@ -53,8 +53,8 @@ const player = computed(() => page.props.player as { displayName: string; userId
             </div>
 
             <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <Link href="/queue" class="aoe-button text-base">Ir a la cola</Link>
-              <Link href="/stats" class="aoe-button-outline">Ver estadísticas</Link>
+              <Link href="/queue" class="aoe-button text-base">Ir a la cola de equipos</Link>
+              <Link href="/stats" class="aoe-button-outline">Ver estadísticas de equipos</Link>
             </div>
           </div>
 

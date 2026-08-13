@@ -13,7 +13,7 @@ interface AdminMap {
 
 const props = defineProps<{
   maps: AdminMap[]
-  forced: { solo: string | null; team: string | null }
+  forced: { team: string | null }
   lastSelected: string | null
 }>()
 
@@ -25,8 +25,8 @@ function saveChance(name: string) {
   router.post('/admin/maps/chance', { name, chance: chances[name] }, { preserveScroll: true })
 }
 
-function forceMap(mode: 'solo' | 'team', name: string | null) {
-  router.post('/admin/maps/force', { mode, name }, { preserveScroll: true })
+function forceMap(name: string | null) {
+  router.post('/admin/maps/force', { mode: 'team', name }, { preserveScroll: true })
 }
 
 function resetChosen() {
@@ -52,30 +52,21 @@ function resetChosen() {
         </button>
       </div>
 
-      <div class="mt-5 grid gap-4 sm:grid-cols-2">
-        <div
-          v-for="mode in [
-            { key: 'solo' as const, label: '1v1' },
-            { key: 'team' as const, label: 'Equipos' },
-          ]"
-          :key="mode.key"
-          class="rounded-sm border border-stone-700 px-4 py-3"
-        >
-          <p class="font-heading text-parchment-100">Mapa forzado — {{ mode.label }}</p>
-          <p class="mt-1 text-sm text-parchment-300">
-            Se aplica una sola vez y luego vuelve la rotación normal.
-          </p>
+      <div class="mt-5 rounded-sm border border-stone-700 px-4 py-3">
+        <p class="font-heading text-parchment-100">Mapa forzado para equipos</p>
+        <p class="mt-1 text-sm text-parchment-300">
+          Se aplica una sola vez y luego vuelve la rotación normal.
+        </p>
 
-          <div class="mt-3 flex gap-2">
-            <select
-              class="aoe-input flex-1"
-              :value="forced[mode.key] ?? ''"
-              @change="forceMap(mode.key, ($event.target as HTMLSelectElement).value || null)"
-            >
-              <option value="">Sin forzar</option>
-              <option v-for="map in maps" :key="map.name" :value="map.name">{{ map.name }}</option>
-            </select>
-          </div>
+        <div class="mt-3 flex gap-2">
+          <select
+            class="aoe-input flex-1"
+            :value="forced.team ?? ''"
+            @change="forceMap(($event.target as HTMLSelectElement).value || null)"
+          >
+            <option value="">Sin forzar</option>
+            <option v-for="map in maps" :key="map.name" :value="map.name">{{ map.name }}</option>
+          </select>
         </div>
       </div>
 

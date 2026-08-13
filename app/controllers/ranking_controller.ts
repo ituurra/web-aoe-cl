@@ -4,12 +4,12 @@ import playerService from '#services/player_service'
 
 export default class RankingController {
   async index({ inertia }: HttpContext) {
-    const [solo, team] = await Promise.all([
-      playerService.getRanking('solo'),
-      playerService.getRanking('team'),
-    ])
+    const team = await playerService.getRanking('team')
 
-    const format = (players: Awaited<ReturnType<typeof playerService.getRanking>>, field: 'elo_solo' | 'elo_team') =>
+    const format = (
+      players: Awaited<ReturnType<typeof playerService.getRanking>>,
+      field: 'elo_team'
+    ) =>
       players.map((p, index) => ({
         position: index + 1,
         userId: p.userId,
@@ -19,7 +19,6 @@ export default class RankingController {
       }))
 
     return inertia.render('Rankings', {
-      solo: format(solo, 'elo_solo'),
       team: format(team, 'elo_team'),
     })
   }

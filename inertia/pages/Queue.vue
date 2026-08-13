@@ -12,9 +12,8 @@ interface QueuedPlayer {
 }
 
 interface QueueState {
-  solo: QueuedPlayer[]
   team: QueuedPlayer[]
-  canStart: { solo: boolean; team: boolean }
+  canStart: boolean
 }
 
 const props = defineProps<{
@@ -34,39 +33,22 @@ watch(
 let transmit: Transmit | null = null
 let unsubscribe: (() => void) | null = null
 
-const MODES = [
-  {
-    key: 'solo' as const,
-    title: '1v1',
-    hint: 'Se lanza con 2 jugadores',
-    slots: 2,
-    startLabel: 'GO 1v1',
-  },
-  {
-    key: 'team' as const,
-    title: 'Equipos',
-    hint: 'Se lanza con 4 (2v2), 6 (3v3) u 8 (4v4)',
-    slots: 8,
-    startLabel: '14!',
-  },
-]
-
-function isQueuedIn(mode: 'solo' | 'team') {
-  return queue.value[mode].some((p) => p.userId === me.value?.userId)
+function isQueued() {
+  return queue.value.team.some((p) => p.userId === me.value?.userId)
 }
 
-const isQueuedAnywhere = computed(() => isQueuedIn('solo') || isQueuedIn('team'))
+const isQueuedAny = computed(() => isQueued())
 
-function join(mode: 'solo' | 'team') {
-  router.post(`/queue/${mode}/join`, {}, { preserveScroll: true })
+function join() {
+  router.post('/queue/team/join', {}, { preserveScroll: true })
 }
 
-function leave(mode: 'solo' | 'team') {
-  router.post(`/queue/${mode}/leave`, {}, { preserveScroll: true })
+function leave() {
+  router.post('/queue/team/leave', {}, { preserveScroll: true })
 }
 
-function start(mode: 'solo' | 'team') {
-  router.post(`/queue/${mode}/start`, {}, { preserveScroll: true })
+function start() {
+  router.post('/queue/team/start', {}, { preserveScroll: true })
 }
 
 onMounted(async () => {
@@ -111,76 +93,73 @@ onBeforeUnmount(() => {
       <Link :href="`/matches/${ongoingMatch.gameNumber}`" class="aoe-button">Ir a la partida</Link>
     </div>
 
-    <div class="grid gap-6 md:grid-cols-2">
-      <section v-for="mode in MODES" :key="mode.key" class="aoe-panel flex flex-col px-5 py-5">
-        <header class="flex items-baseline justify-between border-b border-stone-700 pb-3">
-          <h2 class="font-heading text-2xl text-bronze-400">{{ mode.title }}</h2>
-          <span class="text-sm text-parchment-300">
-            {{ queue[mode.key].length }} / {{ mode.slots }}
-          </span>
-        </header>
+    <section class="aoe-panel flex flex-col px-5 py-5">
+      <header class="flex items-baseline justify-between border-b border-stone-700 pb-3">
+        <h2 class="font-heading text-2xl text-bronze-400">Equipos</h2>
+        <span class="text-sm text-parchment-300">
+          {{ queue.team.length }} / 8
+        </span>
+      </header>
 
-        <p class="mt-2 text-xs text-parchment-300">{{ mode.hint }}</p>
+      <p class="mt-2 text-xs text-parchment-300">
+        Se lanza con 4 (2v2), 6 (3v3) u 8 (4v4).
+      </p>
 
-        <ul class="mt-4 flex-1 space-y-2">
-          <li
-            v-for="entry in queue[mode.key]"
-            :key="entry.userId"
-            class="flex items-center gap-3 rounded-sm border border-stone-700 bg-stone-900 px-3 py-2"
-            :class="entry.userId === me?.userId ? 'border-bronze-500' : ''"
-          >
-            <img
-              v-if="entry.avatar"
-              :src="entry.avatar"
-              alt=""
-              class="h-7 w-7 rounded-sm border border-stone-700"
-            />
-            <span class="flex-1 text-sm text-parchment-100">{{ entry.displayName }}</span>
-            <span class="font-heading text-sm text-bronze-400">{{ entry.elo }}</span>
-          </li>
+      <ul class="mt-4 flex-1 space-y-2">
+        <li
+          v-for="entry in queue.team"
+          :key="entry.userId"
+          class="flex items-center gap-3 rounded-sm border border-stone-700 bg-stone-900 px-3 py-2"
+          :class="entry.userId === me?.userId ? 'border-bronze-500' : ''"
+        >
+          <img
+            v-if="entry.avatar"
+            :src="entry.avatar"
+            alt=""
+            class="h-7 w-7 rounded-sm border border-stone-700"
+          />
+          <span class="flex-1 text-sm text-parchment-100">{{ entry.displayName }}</span>
+          <span class="font-heading text-sm text-bronze-400">{{ entry.elo }}</span>
+        </li>
 
-          <li v-if="!queue[mode.key].length" class="py-6 text-center text-sm text-parchment-300">
-            Nadie en la cola todavía.
-          </li>
-        </ul>
+        <li v-if="!queue.team.length" class="py-6 text-center text-sm text-parchment-300">
+          Nadie en la cola todavía.
+        </li>
+      </ul>
 
-        <div class="mt-4 space-y-2">
-          <button
-            v-if="isQueuedIn(mode.key)"
-            type="button"
-            class="aoe-button w-full text-lg"
-            :disabled="!queue.canStart[mode.key]"
-            @click="start(mode.key)"
-          >
-            {{ mode.startLabel }}
-          </button>
+      <div class="mt-4 space-y-2">
+        <button
+          v-if="isQueued()"
+          type="button"
+          class="aoe-button w-full text-lg"
+          :disabled="!queue.canStart"
+          @click="start"
+        >
+          14!
+        </button>
 
-          <p
-            v-if="isQueuedIn(mode.key) && !queue.canStart[mode.key]"
-            class="text-center text-xs text-parchment-300"
-          >
-            Faltan jugadores para poder lanzar.
-          </p>
+        <p v-if="isQueued() && !queue.canStart" class="text-center text-xs text-parchment-300">
+          Faltan jugadores para poder lanzar.
+        </p>
 
-          <button
-            v-if="isQueuedIn(mode.key)"
-            type="button"
-            class="aoe-button-outline w-full"
-            @click="leave(mode.key)"
-          >
-            Salir de la cola
-          </button>
-          <button
-            v-else
-            type="button"
-            class="aoe-button w-full"
-            :disabled="isQueuedAnywhere"
-            @click="join(mode.key)"
-          >
-            Entrar a la cola
-          </button>
-        </div>
-      </section>
-    </div>
+        <button
+          v-if="isQueued()"
+          type="button"
+          class="aoe-button-outline w-full"
+          @click="leave"
+        >
+          Salir de la cola
+        </button>
+        <button
+          v-else
+          type="button"
+          class="aoe-button w-full"
+          :disabled="isQueuedAny"
+          @click="join"
+        >
+          Entrar a la cola
+        </button>
+      </div>
+    </section>
   </AppLayout>
 </template>
