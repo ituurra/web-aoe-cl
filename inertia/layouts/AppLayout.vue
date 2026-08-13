@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { computed } from 'vue'
+import ChileFlag from '~/components/ChileFlag.vue'
 
 const page = usePage()
 const player = computed(() => page.props.player as any)
@@ -18,9 +19,16 @@ function logout() {
 
 <template>
   <div class="min-h-screen bg-stone-900">
+    <div class="chile-stripe" />
+
     <header class="border-b-2 border-bronze-600 bg-stone-800">
       <div class="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
-        <Link href="/" class="font-heading text-xl font-bold text-bronze-400">AoE2 Ranked</Link>
+        <Link href="/" class="flex items-center gap-2.5">
+          <ChileFlag class="h-5 rounded-xs border border-stone-700 shadow-sm" />
+          <span class="font-heading text-xl font-bold text-bronze-400">
+            AoE2 Ranked <span class="text-parchment-200">Chile</span>
+          </span>
+        </Link>
 
         <nav class="flex flex-1 items-center gap-1 text-sm">
           <Link
@@ -37,6 +45,13 @@ function logout() {
             :class="isActive('/rankings') ? 'text-bronze-400' : 'text-parchment-200'"
           >
             Clasificación
+          </Link>
+          <Link
+            href="/stats"
+            class="rounded-sm px-3 py-1.5 transition hover:bg-stone-700"
+            :class="isActive('/stats') ? 'text-bronze-400' : 'text-parchment-200'"
+          >
+            Estadísticas
           </Link>
           <Link
             v-if="player?.isAdmin"

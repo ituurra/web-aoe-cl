@@ -39,6 +39,14 @@ export default class AdminPlayersController {
     const target = await playerService.findById(userId)
     if (!target) return response.notFound('Jugador no encontrado.')
 
+    if (playerService.isConfiguredAdmin(userId)) {
+      session.flash(
+        'error',
+        `${target.displayName} es administrador permanente (definido en ADMIN_DISCORD_IDS). Para quitarle el rol, sacalo de esa variable en el .env.`
+      )
+      return response.redirect().back()
+    }
+
     await Player.updateOne({ userId }, { $set: { isAdmin: !target.isAdmin } })
     return response.redirect().back()
   }

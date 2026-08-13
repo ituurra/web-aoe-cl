@@ -16,6 +16,7 @@ const AuthController = () => import('#controllers/auth_controller')
 const QueueController = () => import('#controllers/queue_controller')
 const MatchController = () => import('#controllers/match_controller')
 const RankingController = () => import('#controllers/ranking_controller')
+const StatsController = () => import('#controllers/stats_controller')
 const ProfileController = () => import('#controllers/profile_controller')
 const AdminMapsController = () => import('#controllers/admin/maps_controller')
 const AdminPlayersController = () => import('#controllers/admin/players_controller')
@@ -25,12 +26,13 @@ transmit.registerRoutes()
 
 router.get('/', [HomeController, 'show']).as('home')
 
-router.get('/auth/steam/redirect', [AuthController, 'steamRedirect'])
-router.get('/auth/steam/callback', [AuthController, 'steamCallback'])
+router.get('/auth/discord/redirect', [AuthController, 'discordRedirect'])
+router.get('/auth/discord/callback', [AuthController, 'discordCallback'])
 router.get('/auth/dev-login/:userId', [AuthController, 'devLogin'])
 router.post('/auth/logout', [AuthController, 'logout']).as('logout')
 
 router.get('/rankings', [RankingController, 'index']).as('rankings')
+router.get('/stats', [StatsController, 'index']).as('stats')
 router.get('/players/:userId', [ProfileController, 'show']).as('profile')
 
 router
@@ -39,6 +41,7 @@ router
     router.get('/queue/state', [QueueController, 'state'])
     router.post('/queue/:mode/join', [QueueController, 'join'])
     router.post('/queue/:mode/leave', [QueueController, 'leave'])
+    router.post('/queue/:mode/start', [QueueController, 'start'])
 
     router.get('/matches/:gameNumber', [MatchController, 'show']).as('match')
     router.post('/matches/:gameNumber/report', [MatchController, 'report'])

@@ -23,6 +23,8 @@ export interface QueueEntry extends QueuedPlayer {
 export interface QueueState {
   solo: Array<{ userId: string; displayName: string; avatar: string | null; elo: number }>
   team: Array<{ userId: string; displayName: string; avatar: string | null; elo: number }>
+  /** Si cada cola tiene ahora mismo un tamano con el que se puede lanzar. */
+  canStart: Record<GameMode, boolean>
 }
 
 const MODES: GameMode[] = ['solo', 'team']
@@ -46,6 +48,7 @@ class QueueService {
     return {
       solo: this.queues.solo.map((e) => this.serialize(e)),
       team: this.queues.team.map((e) => this.serialize(e)),
+      canStart: { solo: this.canStart('solo'), team: this.canStart('team') },
     }
   }
 
@@ -82,9 +85,14 @@ class QueueService {
       avatar: player.avatar ?? null,
     })
 
-    const match = await this.tryStartMatch(mode)
+    // La partida NO arranca sola: alguien de la cola tiene que pulsar "Lanzar".
+    // Asi el grupo puede esperar a juntar 6 u 8 para un 3v3 o 4v4.
     this.broadcastState()
-    return match
+  }
+
+  /** Si la cola de ese modo tiene un tamano con el que se puede jugar. */
+  canStart(mode: GameMode): boolean {
+    return VALID_COUNTS[mode].includes(this.queues[mode].length)
   }
 
   leave(mode: GameMode, userId: string) {
@@ -109,15 +117,24 @@ class QueueService {
   }
 
   /**
-   * Dispara la partida si la cola alcanzo un tamano valido.
-   * Devuelve el numero de partida creado, o null si aun no toca.
+   * Lanza la partida. Solo puede hacerlo alguien que este en esa cola, igual
+   * que el boton "14!" del bot de Discord. Devuelve el numero de partida.
    */
-  private async tryStartMatch(mode: GameMode): Promise<number | null> {
-    const players = [...this.queues[mode]]
-    if (!VALID_COUNTS[mode].includes(players.length)) return null
+  async start(mode: GameMode, userId: string): Promise<number> {
+    if (!this.isInQueue(mode, userId)) {
+      throw new Error('Solo los jugadores de la cola pueden lanzar la partida.')
+    }
 
-    // Se vacia la cola antes de trabajar para que dos requests simultaneos
-    // no puedan disparar la misma partida dos veces.
+    const players = [...this.queues[mode]]
+    if (!VALID_COUNTS[mode].includes(players.length)) {
+      const validos = VALID_COUNTS[mode].join(', ')
+      throw new Error(
+        `Hacen falta ${validos} jugadores para lanzar. Ahora hay ${players.length}.`
+      )
+    }
+
+    // Se vacia la cola antes de trabajar para que dos jugadores que pulsan
+    // "Lanzar" a la vez no puedan crear la misma partida dos veces.
     this.reset(mode)
 
     try {

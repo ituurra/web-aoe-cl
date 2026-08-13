@@ -52,6 +52,7 @@ export default defineConfig({
     () => import('@adonisjs/cors/cors_provider'),
     () => import('@adonisjs/transmit/transmit_provider'),
     () => import('@adonisjs/inertia/inertia_provider'),
+    () => import('@adonisjs/ally/ally_provider'),
     () => import('#providers/mongodb_provider'),
   ],
 

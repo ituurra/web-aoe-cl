@@ -1,3 +1,4 @@
+import env from '#start/env'
 import { Player, DEFAULT_ELO, ELO_FIELD } from '#models/player'
 import type { GameMode } from '#models/player'
 import type { EloChange } from '#models/match'
@@ -51,29 +52,102 @@ class PlayerService {
     return Player.find({ userId: { $in: userIds } }).lean()
   }
 
-  /** Crea el jugador si no existe; si existe, refresca los datos de Steam. */
-  async upsertFromSteam(profile: {
-    steamId: string
+  /**
+   * Ids definidos en ADMIN_DISCORD_IDS. Son admin siempre, y el rol se
+   * reaplica en cada login por si alguien se lo quito desde el panel.
+   * Se usa el id de Discord (inmutable) y no el nick, que cualquiera puede
+   * cambiar en segundos para hacerse pasar por otro.
+   */
+  isConfiguredAdmin(userId: string): boolean {
+    const configured = env
+      .get('ADMIN_DISCORD_IDS', '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean)
+
+    return configured.includes(userId)
+  }
+
+  /**
+   * Crea el jugador si no existe; si existe, solo refresca nombre y avatar.
+   *
+   * El userId es el id de Discord, el mismo que usaba el bot. Gracias a eso
+   * el historial de partidas heredado enlaza sin traducir nada.
+   */
+  async upsertFromDiscord(profile: {
+    discordId: string
     displayName: string
     avatar: string | null
-    profileUrl: string | null
   }) {
+    const set: Record<string, unknown> = {
+      displayName: profile.displayName,
+      avatar: profile.avatar,
+    }
+
+    const setOnInsert: Record<string, unknown> = {
+      elo_solo: DEFAULT_ELO,
+      elo_team: DEFAULT_ELO,
+      isTestUser: false,
+      createdAt: new Date(),
+    }
+
+    // El mismo campo no puede ir en $set y $setOnInsert a la vez.
+    if (this.isConfiguredAdmin(profile.discordId)) {
+      set.isAdmin = true
+    } else {
+      setOnInsert.isAdmin = false
+    }
+
+    await Player.updateOne(
+      { userId: profile.discordId },
+      { $set: set, $setOnInsert: setOnInsert },
+      { upsert: true }
+    )
+
+    return this.findById(profile.discordId)
+  }
+
+  /**
+   * Crea el jugador si no existe; si existe, solo refresca los datos de Steam
+   * (nombre y avatar). El ELO de un jugador ya registrado nunca se pisa aqui.
+   */
+  async upsertFromSteam(
+    profile: {
+      steamId: string
+      displayName: string
+      avatar: string | null
+      profileUrl: string | null
+    },
+    options?: { initialElo?: number }
+  ) {
+    // initialElo solo se aplica al crear el jugador ($setOnInsert). Si ya
+    // existe, su ELO es el de esta liga y no se toca.
+    const initialElo = options?.initialElo ?? DEFAULT_ELO
+
+    const set: Record<string, unknown> = {
+      displayName: profile.displayName,
+      avatar: profile.avatar,
+      profileUrl: profile.profileUrl,
+    }
+
+    const setOnInsert: Record<string, unknown> = {
+      elo_solo: initialElo,
+      elo_team: initialElo,
+      isTestUser: false,
+      createdAt: new Date(),
+    }
+
+    // Los ids de ADMIN_DISCORD_IDS son admin en cada login, para siempre.
+    // El mismo campo no puede ir en $set y $setOnInsert a la vez.
+    if (this.isConfiguredAdmin(profile.steamId)) {
+      set.isAdmin = true
+    } else {
+      setOnInsert.isAdmin = false
+    }
+
     await Player.updateOne(
       { userId: profile.steamId },
-      {
-        $set: {
-          displayName: profile.displayName,
-          avatar: profile.avatar,
-          profileUrl: profile.profileUrl,
-        },
-        $setOnInsert: {
-          elo_solo: DEFAULT_ELO,
-          elo_team: DEFAULT_ELO,
-          isAdmin: false,
-          isTestUser: false,
-          createdAt: new Date(),
-        },
-      },
+      { $set: set, $setOnInsert: setOnInsert },
       { upsert: true }
     )
     return this.findById(profile.steamId)

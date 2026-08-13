@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
 import AppLayout from '~/layouts/AppLayout.vue'
+import ChileFlag from '~/components/ChileFlag.vue'
 
 defineProps<{
-  steamEnabled: boolean
+  discordEnabled: boolean
+  guildRestricted: boolean
   testPlayers: Array<{ userId: string; displayName: string; isAdmin: boolean }>
 }>()
 </script>
@@ -13,20 +15,48 @@ defineProps<{
 
   <AppLayout>
     <div class="mx-auto max-w-2xl">
-      <div class="aoe-panel px-8 py-10 text-center">
-        <h1 class="font-heading text-4xl font-bold text-bronze-400">AoE2 Ranked</h1>
-        <p class="mt-3 text-parchment-200">
-          Matchmaking con ELO propio para 1v1 y partidas por equipos.
-        </p>
+      <div class="aoe-panel overflow-hidden text-center">
+        <div class="chile-stripe" />
 
-        <div class="mt-8">
-          <a v-if="steamEnabled" href="/auth/steam/redirect" class="aoe-button text-base">
-            Entrar con Steam
-          </a>
-          <p v-else class="rounded-sm border border-stone-700 px-4 py-3 text-sm text-parchment-300">
-            El login de Steam está desactivado: falta <code class="text-bronze-400">STEAM_API_KEY</code>
-            en el archivo <code class="text-bronze-400">.env</code>.
+        <div class="px-8 py-10">
+          <ChileFlag class="mx-auto h-14 rounded-sm border border-stone-700 shadow-lg shadow-black/40" />
+
+          <h1 class="mt-5 font-heading text-4xl font-bold text-bronze-400">
+            AoE2 Ranked <span class="text-parchment-100">Chile</span>
+          </h1>
+
+          <p class="mt-3 text-parchment-200">
+            Matchmaking con ELO propio para 1v1 y partidas por equipos.
           </p>
+          <p class="mt-1 text-sm text-parchment-300">
+            Comunidad chilena de Age of Empires II
+          </p>
+
+          <div class="mt-8">
+            <template v-if="discordEnabled">
+              <a
+                href="/auth/discord/redirect"
+                class="aoe-button gap-2.5 text-base"
+                style="background: linear-gradient(to bottom, #5865f2, #4752c4); color: #fff; border-color: #3c45a5"
+              >
+                <svg class="h-5 w-5" viewBox="0 0 127 96" fill="currentColor" aria-hidden="true">
+                  <path d="M107.7 8.07A105.15 105.15 0 0 0 81.47 0a72.06 72.06 0 0 0-3.36 6.83 97.68 97.68 0 0 0-29.11 0A72.37 72.37 0 0 0 45.64 0a105.89 105.89 0 0 0-26.25 8.09C2.79 32.65-1.71 56.6.54 80.21a105.73 105.73 0 0 0 32.17 16.15 77.7 77.7 0 0 0 6.89-11.11 68.42 68.42 0 0 1-10.85-5.18c.91-.66 1.8-1.34 2.66-2a75.57 75.57 0 0 0 64.32 0c.87.71 1.76 1.39 2.66 2a68.68 68.68 0 0 1-10.87 5.19 77 77 0 0 0 6.89 11.1 105.25 105.25 0 0 0 32.19-16.14c2.64-27.38-4.51-51.11-18.9-72.15ZM42.45 65.69C36.18 65.69 31 60 31 53s5-12.74 11.43-12.74S54 46 53.89 53s-5.05 12.69-11.44 12.69Zm42.24 0C78.41 65.69 73.25 60 73.25 53s5-12.74 11.44-12.74S96.23 46 96.12 53s-5.04 12.69-11.43 12.69Z" />
+                </svg>
+                Entrar con Discord
+              </a>
+
+              <p v-if="guildRestricted" class="mt-4 text-xs text-parchment-300">
+                Solo para miembros del servidor de Discord de la comunidad.
+              </p>
+            </template>
+
+            <p v-else class="rounded-sm border border-stone-700 px-4 py-3 text-sm text-parchment-300">
+              El login de Discord está desactivado: faltan
+              <code class="text-bronze-400">DISCORD_CLIENT_ID</code> y
+              <code class="text-bronze-400">DISCORD_CLIENT_SECRET</code>
+              en el archivo <code class="text-bronze-400">.env</code>.
+            </p>
+          </div>
         </div>
       </div>
 

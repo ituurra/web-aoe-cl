@@ -26,6 +26,10 @@
   /* Status */
   --color-forest-500: #4c7a3f;
   --color-danger-500: #b23b3b;
+
+  /* Bandera de Chile */
+  --color-chile-blue: #0039a6;
+  --color-chile-red: #d52b1e;
 }
 
 @layer base {
@@ -60,6 +64,17 @@
     @apply inline-flex items-center justify-center gap-2 rounded-sm border-2 border-bronze-500
       bg-transparent px-4 py-2 font-heading text-bronze-400 font-semibold tracking-wide transition
       hover:bg-bronze-500/10 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Franja tricolor de la bandera chilena, para rematar bordes. */
+  .chile-stripe {
+    @apply h-1 w-full;
+    background: linear-gradient(
+      to right,
+      var(--color-chile-blue) 0 33.33%,
+      #ffffff 33.33% 66.66%,
+      var(--color-chile-red) 66.66% 100%
+    );
   }
 
   .aoe-input {

@@ -11,8 +11,14 @@ interface QueuedPlayer {
   elo: number
 }
 
+interface QueueState {
+  solo: QueuedPlayer[]
+  team: QueuedPlayer[]
+  canStart: { solo: boolean; team: boolean }
+}
+
 const props = defineProps<{
-  queue: { solo: QueuedPlayer[]; team: QueuedPlayer[] }
+  queue: QueueState
   ongoingMatch: { gameNumber: number; map: string } | null
 }>()
 
@@ -29,8 +35,20 @@ let transmit: Transmit | null = null
 let unsubscribe: (() => void) | null = null
 
 const MODES = [
-  { key: 'solo' as const, title: '1v1', hint: 'Arranca con 2 jugadores', slots: 2 },
-  { key: 'team' as const, title: 'Equipos', hint: 'Arranca con 4, 6 u 8 jugadores', slots: 8 },
+  {
+    key: 'solo' as const,
+    title: '1v1',
+    hint: 'Se lanza con 2 jugadores',
+    slots: 2,
+    startLabel: 'GO 1v1',
+  },
+  {
+    key: 'team' as const,
+    title: 'Equipos',
+    hint: 'Se lanza con 4 (2v2), 6 (3v3) u 8 (4v4)',
+    slots: 8,
+    startLabel: '14!',
+  },
 ]
 
 function isQueuedIn(mode: 'solo' | 'team') {
@@ -47,13 +65,17 @@ function leave(mode: 'solo' | 'team') {
   router.post(`/queue/${mode}/leave`, {}, { preserveScroll: true })
 }
 
+function start(mode: 'solo' | 'team') {
+  router.post(`/queue/${mode}/start`, {}, { preserveScroll: true })
+}
+
 onMounted(async () => {
   transmit = new Transmit({ baseUrl: window.location.origin })
   const subscription = transmit.subscription('queue')
   await subscription.create()
 
   unsubscribe = subscription.onMessage<{
-    state?: typeof queue.value
+    state?: QueueState
     matchStarted?: { gameNumber: number; playerIds: string[] }
   }>((message) => {
     if (message.state) {
@@ -122,7 +144,24 @@ onBeforeUnmount(() => {
           </li>
         </ul>
 
-        <div class="mt-4">
+        <div class="mt-4 space-y-2">
+          <button
+            v-if="isQueuedIn(mode.key)"
+            type="button"
+            class="aoe-button w-full text-lg"
+            :disabled="!queue.canStart[mode.key]"
+            @click="start(mode.key)"
+          >
+            {{ mode.startLabel }}
+          </button>
+
+          <p
+            v-if="isQueuedIn(mode.key) && !queue.canStart[mode.key]"
+            class="text-center text-xs text-parchment-300"
+          >
+            Faltan jugadores para poder lanzar.
+          </p>
+
           <button
             v-if="isQueuedIn(mode.key)"
             type="button"

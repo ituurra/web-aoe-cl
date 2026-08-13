@@ -32,17 +32,42 @@ export default await Env.create(new URL('../', import.meta.url), {
   */
   MONGO_URI: Env.schema.string(),
 
-  /*
-  |----------------------------------------------------------
-  | Steam OpenID login
-  |----------------------------------------------------------
-  */
-  STEAM_API_KEY: Env.schema.string.optional(),
   APP_URL: Env.schema.string(),
 
   /*
   |----------------------------------------------------------
-  | Dev login (bypasses Steam). Keep false in production.
+  | Login con Discord (OAuth2). Las credenciales salen de
+  | https://discord.com/developers/applications
+  |----------------------------------------------------------
+  */
+  DISCORD_CLIENT_ID: Env.schema.string.optional(),
+  DISCORD_CLIENT_SECRET: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Id del servidor de Discord de la comunidad. Si esta puesto,
+  | solo sus miembros pueden entrar. Vacio = entra cualquiera.
+  |----------------------------------------------------------
+  */
+  DISCORD_GUILD_ID: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Ids de Discord que son administradores siempre, separados por coma.
+  |----------------------------------------------------------
+  */
+  ADMIN_DISCORD_IDS: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Login de Steam: desactivado, se conserva por si vuelve.
+  |----------------------------------------------------------
+  */
+  STEAM_API_KEY: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Dev login (bypasses Discord). Keep false in production.
   |----------------------------------------------------------
   */
   ALLOW_DEV_LOGIN: Env.schema.boolean(),

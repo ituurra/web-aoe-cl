@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import env from '#start/env'
 import { Player } from '#models/player'
-import steamService from '#services/steam_service'
+import discordService from '#services/discord_service'
 
 export default class HomeController {
   async show({ inertia }: HttpContext) {
@@ -12,7 +12,8 @@ export default class HomeController {
       : []
 
     return inertia.render('Home', {
-      steamEnabled: steamService.isConfigured,
+      discordEnabled: Boolean(env.get('DISCORD_CLIENT_ID') && env.get('DISCORD_CLIENT_SECRET')),
+      guildRestricted: discordService.restrictedToGuild,
       testPlayers: testPlayers.map((p) => ({
         userId: p.userId,
         displayName: p.displayName,

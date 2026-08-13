@@ -23,16 +23,24 @@ export default class QueueController {
   async join({ params, response, session, player }: HttpContext) {
     try {
       const mode = parseMode(params.mode)
-      const gameNumber = await queueService.join(mode, player!.userId)
-
-      if (gameNumber) {
-        return response.redirect(`/matches/${gameNumber}`)
-      }
+      await queueService.join(mode, player!.userId)
     } catch (error) {
       session.flash('error', error.message)
     }
 
     return response.redirect().back()
+  }
+
+  /** Lanza la partida. Solo puede hacerlo alguien que este en esa cola. */
+  async start({ params, response, session, player }: HttpContext) {
+    try {
+      const mode = parseMode(params.mode)
+      const gameNumber = await queueService.start(mode, player!.userId)
+      return response.redirect(`/matches/${gameNumber}`)
+    } catch (error) {
+      session.flash('error', error.message)
+      return response.redirect().back()
+    }
   }
 
   async leave({ params, response, session, player }: HttpContext) {

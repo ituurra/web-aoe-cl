@@ -8,7 +8,7 @@ import type { DefineComponent } from 'vue'
 import { createInertiaApp } from '@inertiajs/vue3'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 
-const appName = import.meta.env.VITE_APP_NAME || 'AoE2 Ranked'
+const appName = import.meta.env.VITE_APP_NAME || 'AoE2 Ranked Chile'
 
 createInertiaApp({
   progress: { color: '#c9a227' },
