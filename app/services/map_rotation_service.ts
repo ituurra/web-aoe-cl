@@ -48,23 +48,11 @@ class MapRotationService {
     return chance
   }
 
-  /** Elige el mapa de la proxima partida y registra que fue usado. */
-  async assignMap(mode: GameMode): Promise<string> {
-    const allMaps = await GameMap.find({}).lean()
-    if (!allMaps.length) throw new Error('No se encontraron mapas en la base de datos.')
-
-    const forcedName = this.forcedMap[mode]
-    if (forcedName) {
-      this.forcedMap[mode] = null
-      const forced = allMaps.find((m) => m.name === forcedName)
-      if (forced) {
-        await GameMap.updateOne({ name: forced.name }, { $inc: { chosen_times: 1 } })
-        this.lastSelectedMap = forced.name
-        return forced.name
-      }
-    }
-
-    let candidates = this.lastSelectedMap
+  private selectMap(
+    allMaps: Array<{ name: string; chance?: number | null; chosen_times?: number | null }>,
+    avoidRepeat: boolean
+  ) {
+    let candidates = avoidRepeat && this.lastSelectedMap
       ? allMaps.filter((m) => m.name !== this.lastSelectedMap)
       : allMaps
     if (!candidates.length) candidates = allMaps
@@ -82,9 +70,38 @@ class MapRotationService {
       }
     }
 
+    return selected
+  }
+
+  /** Elige el mapa de la proxima partida y registra que fue usado. */
+  async assignMap(mode: GameMode): Promise<string> {
+    const allMaps = await GameMap.find({}).lean()
+    if (!allMaps.length) throw new Error('No se encontraron mapas en la base de datos.')
+
+    const forcedName = this.forcedMap[mode]
+    if (forcedName) {
+      this.forcedMap[mode] = null
+      const forced = allMaps.find((m) => m.name === forcedName)
+      if (forced) {
+        await GameMap.updateOne({ name: forced.name }, { $inc: { chosen_times: 1 } })
+        this.lastSelectedMap = forced.name
+        return forced.name
+      }
+    }
+
+    const selected = this.selectMap(allMaps, true)
+
     await GameMap.updateOne({ name: selected.name }, { $inc: { chosen_times: 1 } })
     this.lastSelectedMap = selected.name
     return selected.name
+  }
+
+  /** Elige un mapa para una partida de prueba, sin tocar contadores ni estado. */
+  async assignTransientMap(): Promise<string> {
+    const allMaps = await GameMap.find({}).lean()
+    if (!allMaps.length) throw new Error('No se encontraron mapas en la base de datos.')
+
+    return this.selectMap(allMaps, true).name
   }
 }
 

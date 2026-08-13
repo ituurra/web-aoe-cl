@@ -18,6 +18,7 @@ import playerService from '#services/player_service'
 export interface QueueEntry extends QueuedPlayer {
   displayName: string
   avatar: string | null
+  isTestUser: boolean
 }
 
 export interface QueueState {
@@ -76,6 +77,7 @@ class QueueService {
       elo: playerService.eloOf(player, 'team'),
       displayName: player.displayName,
       avatar: player.avatar ?? null,
+      isTestUser: player.isTestUser ?? false,
     })
 
     // La partida NO arranca sola: alguien de la cola tiene que pulsar "Lanzar".
@@ -129,16 +131,26 @@ class QueueService {
 
     try {
       const [team1Ids, team2Ids] = makeTeams(players)
-      const mapName = await mapRotationService.assignMap('team')
+      const isTestMatch = players.every((p) => p.isTestUser)
+      const mapName = isTestMatch
+        ? await mapRotationService.assignTransientMap()
+        : await mapRotationService.assignMap('team')
 
       const nameOf = (id: string) => players.find((p) => p.id === id)?.displayName ?? id
 
-      const match = await matchService.create({
-        mode: 'team',
-        map: mapName,
-        team1: team1Ids.map((id) => ({ id, name: nameOf(id) })),
-        team2: team2Ids.map((id) => ({ id, name: nameOf(id) })),
-      })
+      const match = isTestMatch
+        ? await matchService.createTransient({
+            mode: 'team',
+            map: mapName,
+            team1: team1Ids.map((id) => ({ id, name: nameOf(id) })),
+            team2: team2Ids.map((id) => ({ id, name: nameOf(id) })),
+          })
+        : await matchService.create({
+            mode: 'team',
+            map: mapName,
+            team1: team1Ids.map((id) => ({ id, name: nameOf(id) })),
+            team2: team2Ids.map((id) => ({ id, name: nameOf(id) })),
+          })
 
       transmit.broadcast('queue', {
         matchStarted: {

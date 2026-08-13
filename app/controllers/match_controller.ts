@@ -60,12 +60,15 @@ export default class MatchController {
       return response.redirect().back()
     }
 
-    const eloChanges = await playerService.updateRatings(
-      winner,
-      match.team1.map((p) => p.id),
-      match.team2.map((p) => p.id),
-      match.mode
-    )
+    const isTransient = (match as { transient?: boolean }).transient === true
+    const eloChanges = isTransient
+      ? {}
+      : await playerService.updateRatings(
+          winner,
+          match.team1.map((p) => p.id),
+          match.team2.map((p) => p.id),
+          match.mode
+        )
 
     await matchService.setWinner(gameNumber, winner, eloChanges, player!.userId)
 
