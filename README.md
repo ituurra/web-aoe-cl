@@ -138,6 +138,14 @@ que ya salió baja su probabilidad a la mitad (hasta dos veces) y nunca se repit
 el mapa de la partida anterior. Desde el panel de admin se puede forzar el próximo
 mapa de un modo; se consume una sola vez.
 
+**Imágenes**: el detalle de cada partida muestra la foto del mapa. Los archivos
+están en `public/maps/` (copiados del bot) y se resuelven por convención de
+nombre: el nombre del mapa en minúsculas y sin espacios más `.png` — *African
+Clearing* → `africanclearing.png`.
+
+Para agregar un mapa nuevo basta con dejar su imagen ahí con ese formato. Si
+falta, el recuadro simplemente no se muestra: la partida se ve igual.
+
 ### Estadísticas
 
 `/stats` muestra una tabla con todos los jugadores registrados: partidas

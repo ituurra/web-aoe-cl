@@ -15,8 +15,11 @@ const sessionConfig = defineConfig({
   /**
    * Define how long to keep the session data alive without
    * any activity.
+   *
+   * 30 dias: es una liga de comunidad, no un banco. Con 2h (el valor por
+   * defecto) habia que volver a entrar con Discord cada tarde.
    */
-  age: '2h',
+  age: '30d',
 
   /**
    * Configuration for session cookie and the

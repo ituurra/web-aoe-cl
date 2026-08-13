@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3'
+import { Head, Link, usePage } from '@inertiajs/vue3'
+import { computed } from 'vue'
 import AppLayout from '~/layouts/AppLayout.vue'
 import ChileFlag from '~/components/ChileFlag.vue'
 
@@ -8,6 +9,10 @@ defineProps<{
   guildRestricted: boolean
   testPlayers: Array<{ userId: string; displayName: string; isAdmin: boolean }>
 }>()
+
+// Viene de sharedData en config/inertia.ts: si hay sesion, hay jugador.
+const page = usePage()
+const player = computed(() => page.props.player as { displayName: string; userId: string } | null)
 </script>
 
 <template>
@@ -32,7 +37,28 @@ defineProps<{
             Comunidad chilena de Age of Empires II
           </p>
 
-          <div class="mt-8">
+          <!-- Ya tiene sesion: nada de volver a pedirle login. -->
+          <div v-if="player" class="mt-8">
+            <p class="font-heading text-2xl text-bronze-400">
+              Bienvenido de vuelta, {{ player.displayName }}
+            </p>
+
+            <div class="mx-auto mt-5 max-w-lg space-y-3 text-parchment-200">
+              <p>
+                Acá se juega en serio y putear al que salio ultimo en la partida. tratar de malazo a los perkines del otro equipo estaria ideal
+              </p>
+              <p class="text-sm text-parchment-300">
+                Ven a reirte de los malos qlo.
+              </p>
+            </div>
+
+            <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/queue" class="aoe-button text-base">Ir a la cola</Link>
+              <Link href="/stats" class="aoe-button-outline">Ver estadísticas</Link>
+            </div>
+          </div>
+
+          <div v-else class="mt-8">
             <template v-if="discordEnabled">
               <a
                 href="/auth/discord/redirect"
@@ -60,10 +86,10 @@ defineProps<{
         </div>
       </div>
 
-      <div v-if="testPlayers.length" class="aoe-panel mt-6 px-6 py-5">
+      <div v-if="testPlayers.length && !player" class="aoe-panel mt-6 px-6 py-5">
         <h2 class="font-heading text-lg text-bronze-400">Usuarios de prueba</h2>
         <p class="mt-1 text-sm text-parchment-300">
-          Entran sin pasar por Steam. Abre varias ventanas para llenar una cola de equipos.
+          Entran sin pasar por Discord. Abre varias ventanas para llenar una cola de equipos.
         </p>
 
         <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -79,7 +105,7 @@ defineProps<{
         </div>
       </div>
 
-      <div class="mt-6 text-center">
+      <div v-if="!player" class="mt-6 text-center">
         <Link href="/rankings" class="text-sm text-parchment-300 underline hover:text-bronze-400">
           Ver clasificación
         </Link>

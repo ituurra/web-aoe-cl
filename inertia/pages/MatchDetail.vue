@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
 import AppLayout from '~/layouts/AppLayout.vue'
 
 interface MatchPlayer {
@@ -24,6 +25,14 @@ const props = defineProps<{
 
 const modeLabel =
   props.match.mode === 'solo' ? '1v1' : `${props.match.team1.length}v${props.match.team2.length}`
+
+// Las imagenes viven en public/maps con el nombre del mapa en minusculas y sin
+// espacios: "African Clearing" -> africanclearing.png (convencion del bot).
+const mapImage = computed(() => `/maps/${props.match.map.toLowerCase().replace(/ /g, '')}.png`)
+
+// Si un mapa nuevo no trae imagen, se oculta el recuadro en vez de dejar el
+// icono de imagen rota.
+const imageFailed = ref(false)
 
 function teamRating(team: MatchPlayer[]) {
   return team.reduce((total, p) => total + (p.elo ?? 0), 0)
@@ -56,6 +65,23 @@ function report(winner: number) {
           {{ match.status === 'ongoing' ? 'En curso' : 'Terminada' }}
         </span>
       </div>
+
+      <figure v-if="!imageFailed" class="mt-6 overflow-hidden rounded-sm border-2 border-bronze-600">
+        <!-- Sin loading="lazy" a proposito: con object-contain la imagen parte
+             con alto 0, el navegador la cree fuera de pantalla y no la pide
+             nunca. Ademas es el contenido principal de la pagina. -->
+        <img
+          :src="mapImage"
+          :alt="`Mapa ${match.map}`"
+          class="h-80 w-full bg-stone-900 object-contain"
+          @error="imageFailed = true"
+        />
+        <figcaption
+          class="border-t border-bronze-600/50 bg-stone-900/60 px-3 py-2 text-center font-heading text-sm text-bronze-400"
+        >
+          {{ match.map }}
+        </figcaption>
+      </figure>
 
       <div class="mt-6 grid gap-4 md:grid-cols-2">
         <section
