@@ -10,7 +10,7 @@ interface RankedPlayer {
   elo: number
 }
 
-defineProps<{ team: RankedPlayer[] }>()
+defineProps<{ players: RankedPlayer[] }>()
 
 const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 </script>
@@ -20,7 +20,7 @@ const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
 
   <AppLayout>
     <div class="aoe-panel px-6 py-5">
-      <h1 class="font-heading text-3xl text-bronze-400">Clasificación de equipos</h1>
+      <h1 class="font-heading text-3xl text-bronze-400">Clasificación</h1>
 
       <table class="mt-4 w-full text-sm">
         <thead>
@@ -31,7 +31,7 @@ const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
           </tr>
         </thead>
         <tbody>
-          <tr v-for="entry in team" :key="entry.userId" class="border-t border-stone-700">
+          <tr v-for="entry in players" :key="entry.userId" class="border-t border-stone-700">
             <td class="py-2 text-parchment-300">
               {{ MEDALS[entry.position] ?? entry.position }}
             </td>
@@ -52,7 +52,7 @@ const MEDALS: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' }
             <td class="py-2 text-right font-heading text-bronze-400">{{ entry.elo }}</td>
           </tr>
 
-          <tr v-if="!team.length">
+          <tr v-if="!players.length">
             <td colspan="3" class="py-8 text-center text-parchment-300">
               Todavía no hay jugadores registrados.
             </td>

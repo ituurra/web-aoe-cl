@@ -3,14 +3,21 @@
 | Cola de matchmaking en memoria (equivalente a matchmakingState.py)
 |--------------------------------------------------------------------------
 |
-| Una cola por modo. Al llegar al tamano valido se dispara la partida:
-| se balancean equipos, se elige mapa y se crea el match.
+| La partida NO arranca sola. Cuando la cola llega a un tamano jugable se
+| habilita el boton "14!", y lo puede pulsar cualquiera de los que estan en
+| ella. Si arrancara sola al llegar a 4, un 3v3 o un 4v4 serian imposibles.
+|
+| Al lanzar se arman los equipos, se sortea el mapa, se reparten colores y
+| civilizaciones, y se guarda una copia de los ajustes de sala del momento.
 */
 
 import transmit from '@adonisjs/transmit/services/main'
-import type { GameMode } from '#models/player'
 import { VALID_COUNTS, makeTeams } from '#services/team_balance_service'
 import type { QueuedPlayer } from '#services/team_balance_service'
+import type { MatchPlayer } from '#models/match'
+import { assignCivs } from '#services/civ_assignment_service'
+import type { CivAssignment } from '#services/civ_assignment_service'
+import lobbyService, { colorForSlot } from '#services/lobby_service'
 import mapRotationService from '#services/map_rotation_service'
 import matchService from '#services/match_service'
 import playerService from '#services/player_service'
@@ -30,9 +37,7 @@ export interface QueueState {
 class QueueService {
   private queue: QueueEntry[] = []
 
-  /**
-   * Serializa una entrada en cola sin exponer detalles internos.
-   */
+  /** Serializa una entrada en cola sin exponer detalles internos. */
   private serialize(entry: QueueEntry) {
     return {
       userId: entry.id,
@@ -49,7 +54,7 @@ class QueueService {
     }
   }
 
-  /** Tamano maximo de la cola de un modo. */
+  /** Tamano maximo de la cola. */
   cap(): number {
     return VALID_COUNTS[VALID_COUNTS.length - 1]
   }
@@ -74,18 +79,16 @@ class QueueService {
 
     this.queue.push({
       id: userId,
-      elo: playerService.eloOf(player, 'team'),
+      elo: playerService.eloOf(player),
       displayName: player.displayName,
       avatar: player.avatar ?? null,
       isTestUser: player.isTestUser ?? false,
     })
 
-    // La partida NO arranca sola: alguien de la cola tiene que pulsar "Lanzar".
-    // Asi el grupo puede esperar a juntar 6 u 8 para un 3v3 o 4v4.
     this.broadcastState()
   }
 
-  /** Si la cola de ese modo tiene un tamano con el que se puede jugar. */
+  /** Si la cola tiene un tamano con el que se puede jugar. */
   canStart(): boolean {
     return VALID_COUNTS.includes(this.queue.length)
   }
@@ -99,9 +102,9 @@ class QueueService {
     return true
   }
 
-  /** Saca a un jugador de cualquier cola (uso de admin). */
-  kick(userId: string): GameMode | null {
-    return this.leave(userId) ? 'team' : null
+  /** Saca a un jugador de la cola (uso de admin). */
+  kick(userId: string): boolean {
+    return this.leave(userId)
   }
 
   reset() {
@@ -109,7 +112,32 @@ class QueueService {
   }
 
   /**
-   * Lanza la partida. Solo puede hacerlo alguien que este en esa cola, igual
+   * Arma la ficha de cada jugador de un equipo: color de AoE2 y civilizacion.
+   * El equipo 1 se lleva los colores impares y el 2 los pares.
+   */
+  private roster(
+    ids: string[],
+    team: 1 | 2,
+    civs: Record<string, CivAssignment>,
+    nameOf: (id: string) => string
+  ): MatchPlayer[] {
+    return ids.map((id, index) => {
+      const civ = civs[id] ?? null
+
+      return {
+        id,
+        name: nameOf(id),
+        color: colorForSlot(team, index),
+        civ: civ?.main ?? null,
+        civScore: civ?.mainScore ?? null,
+        civAlt: civ?.alt ?? null,
+        civAltScore: civ?.altScore ?? null,
+      }
+    })
+  }
+
+  /**
+   * Lanza la partida. Solo puede hacerlo alguien que este en la cola, igual
    * que el boton "14!" del bot de Discord. Devuelve el numero de partida.
    */
   async start(userId: string): Promise<number> {
@@ -120,9 +148,7 @@ class QueueService {
     const players = [...this.queue]
     if (!VALID_COUNTS.includes(players.length)) {
       const validos = VALID_COUNTS.join(', ')
-      throw new Error(
-        `Hacen falta ${validos} jugadores para lanzar. Ahora hay ${players.length}.`
-      )
+      throw new Error(`Hacen falta ${validos} jugadores para lanzar. Ahora hay ${players.length}.`)
     }
 
     // Se vacia la cola antes de trabajar para que dos jugadores que pulsan
@@ -131,26 +157,29 @@ class QueueService {
 
     try {
       const [team1Ids, team2Ids] = makeTeams(players)
+
+      // Una partida entre puros usuarios de prueba no toca la base: ni ELO,
+      // ni contador de mapas, ni historial.
       const isTestMatch = players.every((p) => p.isTestUser)
-      const mapName = isTestMatch
+      const map = isTestMatch
         ? await mapRotationService.assignTransientMap()
-        : await mapRotationService.assignMap('team')
+        : await mapRotationService.assignMap()
+
+      const elos = Object.fromEntries(players.map((p) => [p.id, p.elo]))
+      const [civs1, civs2] = assignCivs(team1Ids, team2Ids, map.civRating, elos)
 
       const nameOf = (id: string) => players.find((p) => p.id === id)?.displayName ?? id
 
+      const data = {
+        map: map.name,
+        team1: this.roster(team1Ids, 1, civs1, nameOf),
+        team2: this.roster(team2Ids, 2, civs2, nameOf),
+        roomConfig: await lobbyService.getRoomConfig(),
+      }
+
       const match = isTestMatch
-        ? await matchService.createTransient({
-            mode: 'team',
-            map: mapName,
-            team1: team1Ids.map((id) => ({ id, name: nameOf(id) })),
-            team2: team2Ids.map((id) => ({ id, name: nameOf(id) })),
-          })
-        : await matchService.create({
-            mode: 'team',
-            map: mapName,
-            team1: team1Ids.map((id) => ({ id, name: nameOf(id) })),
-            team2: team2Ids.map((id) => ({ id, name: nameOf(id) })),
-          })
+        ? await matchService.createTransient(data)
+        : await matchService.create(data)
 
       transmit.broadcast('queue', {
         matchStarted: {

@@ -11,27 +11,24 @@ export default class ProfileController {
 
     const history = matches.map((match) => {
       const inTeam1 = match.team1.some((p) => p.id === target.userId)
-      const won = match.winner === (inTeam1 ? 1 : 2)
+      const me = [...match.team1, ...match.team2].find((p) => p.id === target.userId)
+
       return {
         gameNumber: match.game_number,
-        mode: match.mode,
         map: match.map,
-        won,
+        civ: me?.civ ?? null,
+        won: match.winner === (inTeam1 ? 1 : 2),
         eloChange: match.elo_changes?.[target.userId]?.change ?? null,
         playedAt: match.finishedAt ?? match.createdAt,
       }
     })
 
-    const stats = (mode: 'solo' | 'team') => {
-      const games = history.filter((h) => h.mode === mode)
-      const wins = games.filter((h) => h.won).length
-      return { games: games.length, wins, losses: games.length - wins }
-    }
+    const wins = history.filter((h) => h.won).length
 
     return inertia.render('Profile', {
       profile: playerService.toDTO(target),
       history,
-      stats: { solo: stats('solo'), team: stats('team') },
+      stats: { games: history.length, wins, losses: history.length - wins },
     })
   }
 }

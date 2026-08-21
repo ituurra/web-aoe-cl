@@ -1,11 +1,12 @@
-# AoE2 Ranked — webasdadasd
+# AoE2 Ranked Chile
 
-Ranked propio de Age of Empires II con login de Discord, cola de matchmaking (1v1 y
-equipos), doble ELO y panel de administración.
+Ranked propio de Age of Empires II por equipos, con login de Discord, cola de
+matchmaking, ELO, reparto automático de colores y civilizaciones, y panel de
+administración.
 
 Es la migración a web del bot de Discord `bot-aoe-ranked`: se portó la lógica de
-ELO, balanceo de equipos y rotación de mapas, y se reemplazó Discord por una
-interfaz propia.
+balanceo de equipos, rotación de mapas y reparto de civilizaciones, y se
+reemplazó Discord por una interfaz propia.
 
 ## Stack
 
@@ -63,13 +64,17 @@ node ace seed:maps
 Carga los 26 mapas con sus probabilidades y puntajes de civilizaciones desde
 `database/data/maps.json` (export de la base del bot).
 
+Los mapas que **ya existen no se tocan**: sus probabilidades y sus puntajes de
+civilización se editan desde `/admin/maps` y el comando no debe pisar ese
+trabajo. Para volver a los valores del archivo, `node ace seed:maps --force`.
+
 ```bash
 node ace seed:test-players
 ```
 
 Crea 8 jugadores de prueba (`test-1` … `test-8`) que entran sin pasar por Discord.
-`test-1` queda como administrador. Sirven para llenar una cola de equipos, que
-necesita 4, 6 u 8 jugadores.
+`test-1` queda como administrador. Sirven para llenar una cola, que necesita 4,
+6 u 8 jugadores.
 
 ## Levantar el proyecto
 
@@ -80,82 +85,147 @@ npm run dev
 Abre http://localhost:3333.
 
 - Con `ALLOW_DEV_LOGIN=true` la portada muestra los 8 botones de usuarios de prueba.
-- Para probar una partida de equipos, abre varias ventanas privadas (cada una
-  necesita su propia sesión) y entra con un usuario distinto en cada una.
+- Para probar una partida, abre varias ventanas privadas (cada una necesita su
+  propia sesión) y entra con un usuario distinto en cada una.
+- Una partida en la que **todos** son usuarios de prueba no toca la base: no
+  mueve ELO, no gasta contadores de mapa y no queda en el historial.
+
+## Tests
+
+```bash
+npm test
+```
+
+La suite unitaria cubre las piezas de decisión (ELO, balanceo, civilizaciones,
+colores, rotación de mapas). Todas reciben su fuente de azar por parámetro, así
+que los tests fijan la semilla y no quedan intermitentes.
+
+No hace falta tener Mongo levantado: en entorno de test el provider no se
+conecta (`providers/mongodb_provider.ts`) y las variables salen de `.env.test`.
 
 ## Cómo funciona
 
-### Doble ELO
+### ELO: puntos fijos
 
-Cada jugador tiene `elo_solo` y `elo_team` independientes. Una partida 1v1 nunca
-toca el ELO de equipos y viceversa.
+Cada partida mueve **15 puntos**: cada jugador del equipo ganador suma 15 y cada
+uno del perdedor resta 15. No influye el ELO de nadie ni lo desparejo que sea el
+cruce, y lo que gana un equipo es exactamente lo que pierde el otro.
+
+Es a propósito: con la expectativa del Elo clásico, ganarle al favorito daba 3
+puntos y perder contra el último costaba 40, lo que desincentivaba jugar. Así el
+rating es directamente *victorias menos derrotas*.
+
+Para cambiar cuánto vale una partida se toca una sola constante,
+`PUNTOS_POR_PARTIDA` en `app/services/elo_service.ts`.
 
 **ELO inicial**: quien ya jugaba en el bot conserva su rating — se importa con
-`node ace import:bot-players` (ver más abajo). Quien entra por primera vez y no
-estaba en el bot arranca en **1600**.
+`node ace import:bot-players` (ver más abajo). Quien entra por primera vez
+arranca en **1600**.
 
-Existe además `app/services/aoe_rating_service.ts`, que lee el ELO real de 1v1
-Random Map del ladder oficial de AoE2 a partir de un steamId. Se usaba cuando el
-login era con Steam y hoy no se llama desde ningún sitio; queda disponible si
-algún día se agrega la opción de vincular la cuenta de Steam.
+### Cola
 
-El cálculo está en `app/services/elo_service.ts`, portado tal cual de
-`utils/elo.py` del bot:
+`app/services/queue_service.ts` mantiene una cola en memoria.
 
-- Cada jugador se compara con **su propio ELO** contra el **promedio del equipo
-  rival**, así que en equipos el más fuerte gana menos y pierde más.
-- El factor **K** es único por partida según el promedio de todos los jugadores
-  (40 bajo 1600, 32 entre 1600 y 2099, 24 de 2100 en adelante).
-- Topes de seguridad: mínimo ±3, máximo ±50 por partida.
-
-Los parámetros están marcados arriba del archivo para ajustarlos sin tocar la lógica.
-
-### Cola y balanceo
-
-`app/services/queue_service.ts` mantiene una cola en memoria por modo.
-
-La partida **no arranca sola**: cuando la cola tiene un tamaño jugable (2 para
-1v1; 4, 6 u 8 para equipos) se habilita el botón de lanzar — `GO 1v1` y `14!`,
-igual que en el bot de Discord. Lo puede pulsar **cualquiera de los que están en
-esa cola**, no hace falta un admin.
+La partida **no arranca sola**: cuando la cola tiene un tamaño jugable (4, 6 u 8)
+se habilita el botón `14!`, igual que en el bot de Discord. Lo puede pulsar
+**cualquiera de los que están en esa cola**, no hace falta un admin.
 
 Es a propósito: si arrancara sola al llegar al primer tamaño válido, un 3v3 o un
-4v4 serían imposibles, porque la cola de equipos dispararía un 2v2 apenas entra
-el cuarto jugador. Con el botón, el grupo decide si juega ya o espera a juntar
-más gente.
+4v4 serían imposibles, porque dispararía un 2v2 apenas entra el cuarto jugador.
+Con el botón, el grupo decide si juega ya o espera a juntar más gente.
 
-Al lanzar se arman los equipos, se elige mapa y se crea el match; los jugadores
-que están en la página son redirigidos automáticamente por SSE.
+Al lanzar se arman los equipos, se sortea el mapa, se reparten colores y civs, y
+se guarda una copia de los ajustes de sala. Los jugadores que están en la página
+son redirigidos automáticamente por SSE.
 
-El balanceo (`team_balance_service.ts`) prueba 5000 particiones al azar y elige
-la de menor costo, combinando diferencia de ELO total y diferencia entre el mejor
+### Balanceo de equipos
+
+`team_balance_service.ts` prueba 5000 particiones al azar y elige la de menor
+costo, combinando la diferencia de ELO total y la diferencia entre el mejor
 jugador de cada equipo (para no juntar a los dos más fuertes).
+
+### Civilizaciones (segundo nivel de balance)
+
+Cada mapa trae en `civ_rating` un puntaje por civilización: lo fuerte que es esa
+civ **en ese mapa** (Britons 99 en Arabia, Goths 84). `civ_assignment_service.ts`
+—portado de `assign_civs` del bot— lo usa para emparejar la partida después de
+armar los equipos:
+
+1. El equipo con más ELO sumado recibe civs al azar.
+2. Al equipo con menos ELO se le busca la combinación de civs cuyo promedio
+   quede lo más cerca posible de `promedio_del_fuerte + difELO / 75`.
+
+O sea: mientras más desparejo quede el cruce, mejores civs le tocan al equipo
+débil. Con equipos parejos ambos reciben civs equivalentes.
+
+Cada jugador recibe además una **civ alternativa** de fuerza parecida (hasta 2
+puntos de diferencia), por si la principal no le acomoda. Ninguna civilización
+se repite entre los ocho jugadores.
+
+Los puntajes se editan mapa por mapa en `/admin/maps` → columna «civs». Una
+civilización que el mapa no califica vale 90.
+
+### Colores
+
+El equipo 1 se queda con los colores **impares** (1 azul, 3 verde, 5 cian, 7 gris)
+y el equipo 2 con los **pares** (2 rojo, 4 amarillo, 6 morado, 8 naranja), así se
+distingue de un vistazo quién es aliado dentro del juego. Se asignan solos al
+lanzar y quedan guardados en la partida.
+
+### Ajustes de la sala
+
+En `/admin/settings` se define con qué configuración se crea la partida en AoE2:
+tipo de partida, tamaño del mapa, dificultad, velocidad, población, edad inicial,
+recursos, condición de victoria, revelar mapa, equipos bloqueados, todas las
+tecnologías y **posiciones** (aleatorias o que cada uno elija la suya).
+
+Son únicos para toda la liga y se muestran en la cola, en la portada y en el
+detalle de cada partida. Cada partida guarda una **copia** de los ajustes al
+crearse, así el historial sigue mostrando cómo se jugó realmente aunque después
+se cambien.
+
+### Sonido de derrota
+
+Cuando alguien reporta el resultado, la página de la partida se actualiza sola
+para todos los que la tengan abierta (SSE, canal `match/<numero>`) y **solo los
+jugadores del equipo perdedor escuchan un sonido**. El ganador no oye nada, y
+una partida cancelada no suena para nadie.
+
+El archivo es `public/sounds/defeat.mp3`. Si no está, la web sintetiza un
+"wah wah wah waaah" con la Web Audio API, así que funciona sin agregar nada. El
+servidor avisa por props compartidas si el archivo existe (`hasDefeatSound`),
+para no pedir un mp3 inexistente y ensuciar la consola con un 404.
+
+Se puede apagar con el botón del altavoz en la barra superior; la preferencia se
+guarda en ese navegador. El volumen está al 35% (`inertia/lib/sound.ts`).
+
+Detalle: los navegadores bloquean el audio hasta que hay interacción con la
+página. Como Inertia no recarga el documento, el clic con el que entraste a la
+cola o lanzaste la partida ya sirve. Si aun así lo bloquea, se ignora en
+silencio.
 
 ### Rotación de mapas
 
 `map_rotation_service.ts` elige el mapa de forma ponderada por `chance`. Un mapa
 que ya salió baja su probabilidad a la mitad (hasta dos veces) y nunca se repite
-el mapa de la partida anterior. Desde el panel de admin se puede forzar el próximo
-mapa de un modo; se consume una sola vez.
+el mapa de la partida anterior. Desde el panel de admin se puede forzar el
+próximo mapa; se consume una sola vez.
 
 **Imágenes**: el detalle de cada partida muestra la foto del mapa. Los archivos
 están en `public/maps/` (copiados del bot) y se resuelven por convención de
 nombre: el nombre del mapa en minúsculas y sin espacios más `.png` — *African
 Clearing* → `africanclearing.png`.
 
-Para agregar un mapa nuevo basta con dejar su imagen ahí con ese formato. Si
-falta, el recuadro simplemente no se muestra: la partida se ve igual.
+Los mapas se agregan desde `/admin/maps`; la lista marca los que todavía no
+tienen imagen. Si falta, el recuadro simplemente no se muestra: la partida se ve
+igual.
 
 ### Estadísticas
 
 `/stats` muestra una tabla con todos los jugadores registrados: partidas
-jugadas, victorias, derrotas, porcentaje de victorias, racha actual y ELO.
-
-- Se puede filtrar por **Todo / 1v1 / Equipos**; las cifras y la racha se
-  recalculan según el modo elegido.
-- Las columnas son ordenables (pulsando el encabezado) y hay buscador por
-  nombre y una casilla para ocultar a quien no ha jugado.
-- Las partidas **canceladas** (`winner = 0`) no cuentan para ninguna cifra.
+jugadas, victorias, derrotas, porcentaje de victorias, racha actual y ELO. Las
+columnas son ordenables, hay buscador por nombre y una casilla para ocultar a
+quien no ha jugado. Las partidas **canceladas** (`winner = 0`) no cuentan.
 
 El cálculo está en `app/services/stats_service.ts`: recorre las partidas
 terminadas una sola vez y acumula por jugador, en vez de lanzar una consulta por
@@ -186,6 +256,16 @@ servidor de la comunidad. Vacío = abierto a cualquier cuenta de Discord.
 Ante un fallo de red al comprobar la pertenencia se **deniega** el acceso: es
 preferible que alguien reintente a colar a quien no es de la comunidad.
 
+### Reporte de resultados
+
+Cualquier jugador de la partida puede reportar quién ganó (o cancelarla, sin
+cambios de ELO). La partida se cierra **antes** de tocar el ELO, con una
+escritura condicionada a que siguiera en curso: si dos jugadores reportan a la
+vez, solo uno se queda con ella y los puntos se aplican una sola vez.
+
+Se guarda cuánto cambió el ELO de cada jugador, lo que permite revertir con
+exactitud desde el panel de admin si el resultado se reportó mal.
+
 ### Importar jugadores del bot
 
 ```bash
@@ -194,9 +274,9 @@ node ace import:bot-players
 ```
 
 Copia los jugadores de la base del bot (`aoe_bot.players`) a la web con su
-`elo_solo` y `elo_team`, usando el id de Discord como `userId`. Así la liga
-arranca con el rating que ya tenían. A quien ya exista en la web **no se le
-toca el ELO**: el de esta liga manda sobre el del bot.
+`elo_team`, usando el id de Discord como `userId`. Así la liga arranca con el
+rating que ya tenían. A quien ya exista en la web **no se le toca el ELO**: el de
+esta liga manda sobre el del bot.
 
 El nombre y el avatar se actualizan cuando cada uno entra con Discord.
 
@@ -210,21 +290,20 @@ Reescribe el id de un jugador dentro del historial: en `team1`/`team2` y tambié
 la clave dentro de `elo_changes` (que está indexado por jugador). Con el login
 de Discord no debería hacer falta; queda por si alguien cambia de cuenta.
 
-### Reporte de resultados
-
-Cualquier jugador de la partida puede reportar quién ganó (o cancelarla, sin
-cambios de ELO). Se guarda cuánto cambió el ELO de cada jugador, lo que permite
-revertir con exactitud desde el panel de admin si el resultado se reportó mal.
-
 ## Panel de administración
 
 Disponible en `/admin` para jugadores con `isAdmin`. Permite:
 
-- **Mapas**: editar probabilidades, ver cuántas veces salió cada uno, reiniciar
-  contadores y forzar el próximo mapa por modo.
-- **Jugadores**: ajustar el ELO de cada modo, dar o quitar admin, sacar de la cola.
+- **Mapas**: agregar y eliminar mapas, editar probabilidades y tipo, ver cuántas
+  veces salió cada uno, reiniciar contadores y forzar el próximo mapa. Un mapa
+  nuevo puede copiar las civilizaciones de otro para no escribir las 45 a mano.
+- **Civilizaciones**: editar el puntaje de cada civilización **por mapa**
+  (agregar, renombrar, quitar), y agregar o quitar una civilización de todos los
+  mapas de una vez, para cuando sale una nueva.
+- **Jugadores**: ajustar el ELO, dar o quitar admin, sacar de la cola, borrar.
 - **Partidas**: corregir un resultado mal reportado (revierte el ELO y aplica el
   correcto) o reabrir la partida para que la vuelvan a reportar.
+- **Sala**: los ajustes con los que se crea la partida en AoE2.
 
 ### Quién es administrador
 
@@ -238,8 +317,8 @@ ADMIN_DISCORD_IDS=326566738026168320,203254476289736704
 ```
 
 Si a alguno le quitan el rol (a mano en la base o por error), vuelve a ser admin
-la próxima vez que entre. El panel no deja quitarles el rol: primero hay que
-sacarlos de la variable.
+la próxima vez que entre. El panel no deja quitarles el rol ni borrarlos:
+primero hay que sacarlos de la variable.
 
 Se usa el **id y no el nick** a propósito: el nombre de Discord lo puede cambiar
 cualquiera en segundos, así que una regla por nick permitiría que un extraño se
@@ -263,18 +342,28 @@ Avanzado) y haz clic derecho sobre la persona → "Copiar ID".
 app/
   controllers/      rutas HTTP (auth, cola, partidas, rankings, perfil, admin/)
   middleware/       carga de sesión, guard de auth y de admin
-  models/           esquemas de Mongoose (player, map, match, counter)
-  services/         lógica portada del bot (elo, equipos, mapas, cola, partidas, discord)
-commands/           node ace seed:maps, seed:test-players, make:admin
+  models/           esquemas de Mongoose (player, map, match, counter, settings)
+  services/         lógica portada del bot (elo, equipos, civs, mapas, cola, sala)
+commands/           node ace seed:maps, seed:test-players, make:admin, ...
 config/             configuración de Adonis (inertia, transmit, sesión, ...)
 database/data/      maps.json con los 26 mapas y sus civs
 inertia/
   pages/            páginas Vue (Home, Queue, Rankings, Profile, MatchDetail, Admin/)
+  components/       piezas reutilizables (ficha de ajustes de sala, bandera)
   layouts/          layout general y layout del panel de admin
   css/app.css       paleta y componentes de AoE2
 providers/          conexión a MongoDB
+tests/unit/         tests de las funciones de decisión
 start/routes.ts     definición de rutas
 ```
+
+## Estado en memoria
+
+La cola, el mapa forzado, el último mapa jugado y las partidas de prueba viven en
+la memoria del proceso. La app está pensada para **una sola instancia**: al
+reiniciarse se vacía la cola, y con dos instancias cada una tendría la suya
+(Transmit también está sin transporte compartido). Si algún día hace falta
+escalar, eso es lo primero que hay que mover a Mongo o Redis.
 
 ## Producción
 

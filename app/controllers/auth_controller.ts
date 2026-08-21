@@ -1,6 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import env from '#start/env'
-import steamService from '#services/steam_service'
 import playerService from '#services/player_service'
 import discordService from '#services/discord_service'
 
@@ -79,27 +78,5 @@ export default class AuthController {
   async logout({ response, session }: HttpContext) {
     session.forget('userId')
     return response.redirect('/')
-  }
-
-  /*
-  |--------------------------------------------------------------------------
-  | Steam (desactivado)
-  |--------------------------------------------------------------------------
-  |
-  | Se conserva por si algun dia se quiere volver a Steam. No hay rutas
-  | apuntando aqui: ver start/routes.ts.
-  */
-
-  async steamRedirect({ response }: HttpContext) {
-    const url = await steamService.getRedirectUrl()
-    return response.redirect(url)
-  }
-
-  async steamCallback({ request, response, session }: HttpContext) {
-    const profile = await steamService.authenticate(request.request)
-    await playerService.upsertFromSteam(profile)
-
-    session.put('userId', profile.steamId)
-    return response.redirect('/queue')
   }
 }

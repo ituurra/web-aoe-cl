@@ -33,16 +33,23 @@ function teamCost(team1: QueuedPlayer[], team2: QueuedPlayer[]): number {
   return W_SUMA * difSuma + W_TECHO * difTecho
 }
 
-function shuffle<T>(items: T[]): T[] {
+function shuffle<T>(items: T[], random: () => number): T[] {
   const arr = [...items]
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(random() * (i + 1))
     ;[arr[i], arr[j]] = [arr[j], arr[i]]
   }
   return arr
 }
 
-export function makeTeams(players: QueuedPlayer[]): [string[], string[]] {
+/**
+ * Reparte a los jugadores en dos equipos. "random" se inyecta para que los
+ * tests puedan fijar el azar; en produccion siempre es Math.random.
+ */
+export function makeTeams(
+  players: QueuedPlayer[],
+  random: () => number = Math.random
+): [string[], string[]] {
   if (!VALID_COUNTS.includes(players.length)) {
     throw new Error('Cantidad invalida de jugadores')
   }
@@ -52,7 +59,7 @@ export function makeTeams(players: QueuedPlayer[]): [string[], string[]] {
   const teamSize = players.length / 2
 
   for (let i = 0; i < BALANCE_ITERATIONS; i++) {
-    const shuffled = shuffle(players)
+    const shuffled = shuffle(players, random)
     const team1 = shuffled.slice(0, teamSize)
     const team2 = shuffled.slice(teamSize)
 

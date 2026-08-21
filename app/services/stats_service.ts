@@ -1,8 +1,11 @@
 import { Match } from '#models/match'
 import { Player, DEFAULT_ELO } from '#models/player'
-import type { GameMode } from '#models/player'
 
-export interface ModeStats {
+export interface PlayerStats {
+  userId: string
+  displayName: string
+  avatar: string | null
+  elo: number
   games: number
   wins: number
   losses: number
@@ -10,32 +13,12 @@ export interface ModeStats {
   winRate: number
   /** Positiva = victorias seguidas; negativa = derrotas seguidas. */
   streak: number
-}
-
-export interface PlayerStats extends ModeStats {
-  userId: string
-  displayName: string
-  avatar: string | null
-  eloSolo: number
-  eloTeam: number
-  solo: ModeStats
-  team: ModeStats
   lastPlayedAt: string | null
 }
 
-function emptyMode(): ModeStats {
-  return { games: 0, wins: 0, losses: 0, winRate: 0, streak: 0 }
-}
-
 /** Suma un resultado a la racha: encadena si repite, reinicia si cambia. */
-function addToStreak(current: number, won: boolean): number {
+export function addToStreak(current: number, won: boolean): number {
   return won ? Math.max(current, 0) + 1 : Math.min(current, 0) - 1
-}
-
-function closeMode(m: ModeStats): ModeStats {
-  m.losses = m.games - m.wins
-  m.winRate = m.games === 0 ? 0 : Math.round((m.wins / m.games) * 1000) / 10
-  return m
 }
 
 class StatsService {
@@ -61,11 +44,12 @@ class StatsService {
         userId: p.userId,
         displayName: p.displayName,
         avatar: p.avatar ?? null,
-        eloSolo: p.elo_solo ?? DEFAULT_ELO,
-        eloTeam: p.elo_team ?? DEFAULT_ELO,
-        ...emptyMode(),
-        solo: emptyMode(),
-        team: emptyMode(),
+        elo: p.elo_team ?? DEFAULT_ELO,
+        games: 0,
+        wins: 0,
+        losses: 0,
+        winRate: 0,
+        streak: 0,
         lastPlayedAt: null,
       })
     }
@@ -83,21 +67,13 @@ class StatsService {
         if (!s) continue
 
         const won = match.winner === team
-        const mode = match.mode as GameMode
 
         s.games++
-        s[mode].games++
-        if (won) {
-          s.wins++
-          s[mode].wins++
-        }
+        if (won) s.wins++
 
         // Las partidas vienen ordenadas por numero, asi que la racha se
         // recalcula sobre la marcha y termina siendo la del ultimo resultado.
-        // Se lleva una racha global y otra por modo, para que la tabla siga
-        // siendo coherente cuando se filtra por 1v1 o equipos.
         s.streak = addToStreak(s.streak, won)
-        s[mode].streak = addToStreak(s[mode].streak, won)
 
         const playedAt = match.finishedAt ?? match.createdAt
         if (playedAt) s.lastPlayedAt = new Date(playedAt).toISOString()
@@ -106,9 +82,8 @@ class StatsService {
 
     const all = [...stats.values()]
     for (const s of all) {
-      closeMode(s)
-      closeMode(s.solo)
-      closeMode(s.team)
+      s.losses = s.games - s.wins
+      s.winRate = s.games === 0 ? 0 : Math.round((s.wins / s.games) * 1000) / 10
     }
 
     // Por defecto: mas partidas primero; entre iguales, mejor porcentaje.

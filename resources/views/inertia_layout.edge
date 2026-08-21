@@ -16,7 +16,10 @@
   @inertiaHead()
 </head>
 
-<body class="min-h-screen w-screen bg-stone-900">
+{{-- Sin w-screen: 100vw incluye el ancho de la barra de scroll vertical, asi
+     que toda la pagina quedaba 15px mas ancha que la ventana y aparecia una
+     barra horizontal de mas. --}}
+<body class="min-h-screen bg-stone-900">
   @inertia()
 </body>
 

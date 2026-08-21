@@ -3,20 +3,16 @@ import { Head, Link } from '@inertiajs/vue3'
 import { computed, ref } from 'vue'
 import AppLayout from '~/layouts/AppLayout.vue'
 
-interface ModeStats {
+interface PlayerStats {
+  userId: string
+  displayName: string
+  avatar: string | null
+  elo: number
   games: number
   wins: number
   losses: number
   winRate: number
   streak: number
-}
-
-interface PlayerStats extends ModeStats {
-  userId: string
-  displayName: string
-  avatar: string | null
-  eloTeam: number
-  team: ModeStats
   lastPlayedAt: string | null
 }
 
@@ -32,17 +28,8 @@ const sortDesc = ref(true)
 const search = ref('')
 const onlyPlayed = ref(false)
 
-function statsOf(p: PlayerStats): ModeStats {
-  return p.team
-}
-
-function eloOf(p: PlayerStats): number {
-  return p.eloTeam
-}
-
 function valueOf(p: PlayerStats, key: SortKey): number {
-  if (key === 'elo') return eloOf(p)
-  return statsOf(p)[key]
+  return p[key]
 }
 
 const rows = computed(() => {
@@ -50,7 +37,7 @@ const rows = computed(() => {
 
   return [...props.players]
     .filter((p) => (term ? p.displayName.toLowerCase().includes(term) : true))
-    .filter((p) => (onlyPlayed.value ? statsOf(p).games > 0 : true))
+    .filter((p) => (onlyPlayed.value ? p.games > 0 : true))
     .sort((a, b) => {
       const diff = valueOf(b, sortKey.value) - valueOf(a, sortKey.value)
       const ordered = sortDesc.value ? diff : -diff
@@ -83,8 +70,7 @@ function streakClass(streak: number) {
 }
 
 function barWidth(p: PlayerStats) {
-  const s = statsOf(p)
-  return s.games === 0 ? 0 : (s.wins / s.games) * 100
+  return p.games === 0 ? 0 : (p.wins / p.games) * 100
 }
 
 const COLUMNS: Array<{ key: SortKey; label: string; title?: string }> = [
@@ -107,12 +93,12 @@ function formatDate(iso: string | null) {
 </script>
 
 <template>
-  <Head title="Estadísticas de equipos" />
+  <Head title="Estadísticas" />
 
   <AppLayout>
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="font-heading text-3xl font-bold text-bronze-400">Estadísticas de equipos</h1>
+        <h1 class="font-heading text-3xl font-bold text-bronze-400">Estadísticas</h1>
         <p class="mt-1 text-sm text-parchment-300">
           {{ totals.players }} jugadores · {{ totals.matches }} partidas con resultado
         </p>
@@ -176,9 +162,9 @@ function formatDate(iso: string | null) {
                 </Link>
               </td>
 
-              <td class="px-4 py-3 text-right text-parchment-100">{{ statsOf(p).games }}</td>
-              <td class="px-4 py-3 text-right text-forest-500">{{ statsOf(p).wins }}</td>
-              <td class="px-4 py-3 text-right text-danger-500">{{ statsOf(p).losses }}</td>
+              <td class="px-4 py-3 text-right text-parchment-100">{{ p.games }}</td>
+              <td class="px-4 py-3 text-right text-forest-500">{{ p.wins }}</td>
+              <td class="px-4 py-3 text-right text-danger-500">{{ p.losses }}</td>
 
               <td class="px-4 py-3 text-right">
                 <div class="flex items-center justify-end gap-2">
@@ -186,17 +172,17 @@ function formatDate(iso: string | null) {
                     <div class="h-full bg-forest-500" :style="{ width: `${barWidth(p)}%` }" />
                   </div>
                   <span class="w-12 text-parchment-100">
-                    {{ statsOf(p).games ? statsOf(p).winRate.toFixed(1) + '%' : '—' }}
+                    {{ p.games ? p.winRate.toFixed(1) + '%' : '—' }}
                   </span>
                 </div>
               </td>
 
-              <td class="px-4 py-3 text-right font-semibold" :class="streakClass(statsOf(p).streak)">
-                {{ streakLabel(statsOf(p).streak) }}
+              <td class="px-4 py-3 text-right font-semibold" :class="streakClass(p.streak)">
+                {{ streakLabel(p.streak) }}
               </td>
 
               <td class="px-4 py-3 text-right font-semibold text-bronze-400">
-                {{ eloOf(p) }}
+                {{ p.elo }}
               </td>
 
               <td class="px-4 py-3 text-right text-xs text-parchment-300 whitespace-nowrap">

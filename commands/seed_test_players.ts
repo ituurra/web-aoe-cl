@@ -2,7 +2,7 @@ import { BaseCommand } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 
 /**
- * Crea 8 jugadores de prueba para poder probar la cola de equipos sin Steam.
+ * Crea 8 jugadores de prueba para poder probar la cola de equipos sin pasar por Discord.
  * test-1 queda como administrador.
  */
 export default class SeedTestPlayers extends BaseCommand {
@@ -26,7 +26,6 @@ export default class SeedTestPlayers extends BaseCommand {
           $setOnInsert: {
             avatar: null,
             profileUrl: null,
-            elo_solo: DEFAULT_ELO,
             elo_team: DEFAULT_ELO,
             createdAt: new Date(),
           },

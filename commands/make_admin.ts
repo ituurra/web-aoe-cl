@@ -3,10 +3,10 @@ import type { CommandOptions } from '@adonisjs/core/types/ace'
 
 export default class MakeAdmin extends BaseCommand {
   static commandName = 'make:admin'
-  static description = 'Marca a un jugador como administrador por su steamId'
+  static description = 'Marca a un jugador como administrador por su id de Discord'
   static options: CommandOptions = { startApp: true }
 
-  @args.string({ description: 'steamId del jugador (userId en la base)' })
+  @args.string({ description: 'Id de Discord del jugador (userId en la base)' })
   declare userId: string
 
   async run() {

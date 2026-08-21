@@ -10,6 +10,7 @@ const TABS = [
   { href: '/admin/maps', label: 'Mapas' },
   { href: '/admin/players', label: 'Jugadores' },
   { href: '/admin/matches', label: 'Partidas' },
+  { href: '/admin/settings', label: 'Sala' },
 ]
 </script>
 

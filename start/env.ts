@@ -60,13 +60,6 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   /*
   |----------------------------------------------------------
-  | Login de Steam: desactivado, se conserva por si vuelve.
-  |----------------------------------------------------------
-  */
-  STEAM_API_KEY: Env.schema.string.optional(),
-
-  /*
-  |----------------------------------------------------------
   | Dev login (bypasses Discord). Keep false in production.
   |----------------------------------------------------------
   */

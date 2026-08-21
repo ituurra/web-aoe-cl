@@ -81,4 +81,27 @@
     @apply rounded-sm border border-stone-700 bg-stone-900 px-3 py-2 text-parchment-100
       placeholder:text-parchment-300/40 focus:border-bronze-500 focus:outline-none;
   }
+
+  /* Recuadro interior, un escalon por debajo de .aoe-panel. */
+  .aoe-card {
+    @apply rounded-sm border border-stone-700 bg-stone-900/40;
+  }
+
+  /* Etiqueta pequena en versalitas, para las fichas de datos. */
+  .aoe-label {
+    @apply text-[10px] font-semibold tracking-[0.14em] text-parchment-300/70 uppercase;
+  }
+
+  .aoe-value {
+    @apply font-heading text-parchment-100;
+  }
+
+  /* Cabecera de seccion con la linea de bronce al costado. */
+  .aoe-section-title {
+    @apply flex items-center gap-2 font-heading text-sm tracking-wide text-bronze-400 uppercase;
+  }
+
+  .aoe-section-title::after {
+    @apply h-px flex-1 bg-stone-700 content-[''];
+  }
 }

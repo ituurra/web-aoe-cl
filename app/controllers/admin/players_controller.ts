@@ -1,6 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { Player } from '#models/player'
-import type { GameMode } from '#models/player'
 import playerService from '#services/player_service'
 import queueService from '#services/queue_service'
 import matchService from '#services/match_service'
@@ -17,15 +16,17 @@ export default class AdminPlayersController {
 
   async setElo({ request, response, session }: HttpContext) {
     const userId = request.input('userId')
-    const mode = request.input('mode') as GameMode
     const elo = Number(request.input('elo'))
 
-    if (!['solo', 'team'].includes(mode) || !Number.isFinite(elo)) {
-      session.flash('error', 'Modo o ELO invalido.')
+    if (!Number.isFinite(elo) || elo < 0 || elo > 5000) {
+      session.flash('error', 'El ELO debe ser un numero entre 0 y 5000.')
       return response.redirect().back()
     }
 
-    await playerService.setElo(userId, mode, Math.round(elo))
+    const target = await playerService.findById(userId)
+    if (!target) return response.notFound('Jugador no encontrado.')
+
+    await playerService.setElo(userId, Math.round(elo))
     return response.redirect().back()
   }
 
@@ -54,9 +55,10 @@ export default class AdminPlayersController {
 
   async kickFromQueue({ request, response, session }: HttpContext) {
     const userId = request.input('userId')
-    const mode = queueService.kick(userId)
 
-    if (!mode) session.flash('error', 'Ese jugador no estaba en ninguna cola.')
+    if (!queueService.kick(userId)) {
+      session.flash('error', 'Ese jugador no estaba en la cola.')
+    }
 
     return response.redirect().back()
   }
@@ -82,10 +84,7 @@ export default class AdminPlayersController {
 
     const ongoing = await matchService.findOngoingForPlayer(userId)
     if (ongoing) {
-      session.flash(
-        'error',
-        'No se puede borrar un jugador que está en una partida en curso.'
-      )
+      session.flash('error', 'No se puede borrar un jugador que está en una partida en curso.')
       return response.redirect().back()
     }
 

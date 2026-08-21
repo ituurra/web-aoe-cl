@@ -1,5 +1,9 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import matchService from '#services/match_service'
+import transmit from '@adonisjs/transmit/services/main'
+import type { MatchPlayer } from '#models/match'
+import { DEFAULT_ROOM_CONFIG } from '#models/settings'
+import { colorInfo } from '#services/lobby_service'
+import matchService, { isTransient } from '#services/match_service'
 import playerService from '#services/player_service'
 
 export default class MatchController {
@@ -8,26 +12,40 @@ export default class MatchController {
     if (!match) return response.notFound('Partida no encontrada.')
 
     const participantIds = [...match.team1, ...match.team2].map((p) => p.id)
-    const elos = await playerService.getElos(participantIds, match.mode)
+    const elos = await playerService.getElos(participantIds)
 
-    const withElo = (team: typeof match.team1) =>
-      team.map((p) => ({
-        userId: p.id,
-        name: p.name,
-        elo: elos[p.id] ?? null,
-        eloChange: match.elo_changes?.[p.id]?.change ?? null,
-      }))
+    const withDetails = (team: MatchPlayer[]) =>
+      team.map((p) => {
+        const color = colorInfo(p.color)
+
+        return {
+          userId: p.id,
+          name: p.name,
+          elo: elos[p.id] ?? null,
+          eloChange: match.elo_changes?.[p.id]?.change ?? null,
+          colorNumber: p.color ?? null,
+          colorName: color?.name ?? null,
+          colorHex: color?.hex ?? null,
+          civ: p.civ ?? null,
+          civScore: p.civScore ?? null,
+          civAlt: p.civAlt ?? null,
+          civAltScore: p.civAltScore ?? null,
+        }
+      })
 
     return inertia.render('MatchDetail', {
       match: {
         gameNumber: match.game_number,
-        mode: match.mode,
         map: match.map,
         status: match.status,
         winner: match.winner,
-        team1: withElo(match.team1),
-        team2: withElo(match.team2),
+        team1: withDetails(match.team1),
+        team2: withDetails(match.team2),
         createdAt: match.createdAt,
+        isTest: isTransient(match),
+        // Las partidas anteriores a los ajustes de sala no traen copia:
+        // se muestran con los valores por defecto de la liga.
+        roomConfig: match.room_config ?? DEFAULT_ROOM_CONFIG,
       },
       canReport: match.status === 'ongoing' && participantIds.includes(player!.userId),
     })
@@ -49,28 +67,34 @@ export default class MatchController {
     const match = await matchService.findByNumber(gameNumber)
     if (!match) return response.notFound('Partida no encontrada.')
 
-    if (match.status !== 'ongoing') {
-      session.flash('error', 'Esta partida ya fue reportada.')
-      return response.redirect().back()
-    }
-
     const participantIds = [...match.team1, ...match.team2].map((p) => p.id)
     if (!participantIds.includes(player!.userId)) {
       session.flash('error', 'Solo los jugadores de la partida pueden reportar el resultado.')
       return response.redirect().back()
     }
 
-    const isTransient = (match as { transient?: boolean }).transient === true
-    const eloChanges = isTransient
+    // Cierra la partida ANTES de tocar el ELO. Si dos jugadores reportan a la
+    // vez, solo uno se queda con ella y el ELO se aplica una sola vez.
+    const claimed = await matchService.claimReport(gameNumber, winner, player!.userId)
+    if (!claimed) {
+      session.flash('error', 'Esta partida ya fue reportada.')
+      return response.redirect().back()
+    }
+
+    // Las partidas de prueba (solo usuarios test) no mueven el ELO real.
+    const eloChanges = isTransient(claimed)
       ? {}
       : await playerService.updateRatings(
           winner,
-          match.team1.map((p) => p.id),
-          match.team2.map((p) => p.id),
-          match.mode
+          claimed.team1.map((p) => p.id),
+          claimed.team2.map((p) => p.id)
         )
 
-    await matchService.setWinner(gameNumber, winner, eloChanges, player!.userId)
+    await matchService.saveEloChanges(gameNumber, eloChanges)
+
+    // Los demas jugadores tienen la pagina de la partida abierta: se les avisa
+    // para que vean el resultado sin recargar. Quien perdio, ademas, escucha.
+    transmit.broadcast(`match/${gameNumber}`, { winner } as any)
 
     return response.redirect().back()
   }

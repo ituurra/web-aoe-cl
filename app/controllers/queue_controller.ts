@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import lobbyService from '#services/lobby_service'
 import queueService from '#services/queue_service'
 import matchService from '#services/match_service'
 
@@ -8,47 +9,36 @@ export default class QueueController {
 
     return inertia.render('Queue', {
       queue: queueService.getState(),
+      // Se muestra antes de lanzar para que todos sepan con que ajustes se
+      // va a crear la sala.
+      roomConfig: await lobbyService.getRoomConfig(),
       ongoingMatch: ongoing ? { gameNumber: ongoing.game_number, map: ongoing.map } : null,
     })
   }
 
-  async join({ params, response, session, player }: HttpContext) {
+  async join({ response, session, player }: HttpContext) {
     try {
-      if (params.mode && params.mode !== 'team') {
-        throw new Error('Modo invalido')
-      }
       await queueService.join(player!.userId)
     } catch (error) {
-      session.flash('error', error.message)
+      session.flash('error', (error as Error).message)
     }
 
     return response.redirect().back()
   }
 
-  /** Lanza la partida. Solo puede hacerlo alguien que este en esa cola. */
-  async start({ params, response, session, player }: HttpContext) {
+  /** Lanza la partida. Solo puede hacerlo alguien que este en la cola. */
+  async start({ response, session, player }: HttpContext) {
     try {
-      if (params.mode && params.mode !== 'team') {
-        throw new Error('Modo invalido')
-      }
       const gameNumber = await queueService.start(player!.userId)
       return response.redirect(`/matches/${gameNumber}`)
     } catch (error) {
-      session.flash('error', error.message)
+      session.flash('error', (error as Error).message)
       return response.redirect().back()
     }
   }
 
-  async leave({ params, response, session, player }: HttpContext) {
-    try {
-      if (params.mode && params.mode !== 'team') {
-        throw new Error('Modo invalido')
-      }
-      queueService.leave(player!.userId)
-    } catch (error) {
-      session.flash('error', error.message)
-    }
-
+  async leave({ response, player }: HttpContext) {
+    queueService.leave(player!.userId)
     return response.redirect().back()
   }
 

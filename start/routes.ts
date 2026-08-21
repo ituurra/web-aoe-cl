@@ -21,6 +21,7 @@ const ProfileController = () => import('#controllers/profile_controller')
 const AdminMapsController = () => import('#controllers/admin/maps_controller')
 const AdminPlayersController = () => import('#controllers/admin/players_controller')
 const AdminMatchesController = () => import('#controllers/admin/matches_controller')
+const AdminSettingsController = () => import('#controllers/admin/settings_controller')
 
 transmit.registerRoutes()
 
@@ -39,9 +40,9 @@ router
   .group(() => {
     router.get('/queue', [QueueController, 'show']).as('queue')
     router.get('/queue/state', [QueueController, 'state'])
-    router.post('/queue/:mode/join', [QueueController, 'join'])
-    router.post('/queue/:mode/leave', [QueueController, 'leave'])
-    router.post('/queue/:mode/start', [QueueController, 'start'])
+    router.post('/queue/join', [QueueController, 'join'])
+    router.post('/queue/leave', [QueueController, 'leave'])
+    router.post('/queue/start', [QueueController, 'start'])
 
     router.get('/matches/:gameNumber', [MatchController, 'show']).as('match')
     router.post('/matches/:gameNumber/report', [MatchController, 'report'])
@@ -51,9 +52,19 @@ router
 router
   .group(() => {
     router.get('/maps', [AdminMapsController, 'index']).as('admin.maps')
+    router.post('/maps', [AdminMapsController, 'store'])
     router.post('/maps/chance', [AdminMapsController, 'updateChance'])
     router.post('/maps/force', [AdminMapsController, 'forceMap'])
     router.post('/maps/reset-chosen', [AdminMapsController, 'resetChosenTimes'])
+    router.post('/maps/delete', [AdminMapsController, 'destroy'])
+
+    // El :map de la URL es el nombre en minusculas y sin espacios, el mismo
+    // que usa el archivo de imagen: /admin/maps/africanclearing/civs
+    router.get('/maps/:map/civs', [AdminMapsController, 'showCivs']).as('admin.map.civs')
+    router.post('/maps/:map/civs', [AdminMapsController, 'updateCivs'])
+
+    router.post('/civs/add-to-all', [AdminMapsController, 'addCivEverywhere'])
+    router.post('/civs/remove-from-all', [AdminMapsController, 'removeCivEverywhere'])
 
     router.get('/players', [AdminPlayersController, 'index']).as('admin.players')
     router.post('/players/elo', [AdminPlayersController, 'setElo'])
@@ -64,6 +75,10 @@ router
     router.get('/matches', [AdminMatchesController, 'index']).as('admin.matches')
     router.post('/matches/:gameNumber/fix', [AdminMatchesController, 'fixResult'])
     router.post('/matches/:gameNumber/reopen', [AdminMatchesController, 'reopen'])
+
+    router.get('/settings', [AdminSettingsController, 'index']).as('admin.settings')
+    router.post('/settings', [AdminSettingsController, 'update'])
+    router.post('/settings/reset', [AdminSettingsController, 'reset'])
   })
   .prefix('/admin')
   .use([middleware.auth(), middleware.admin()])

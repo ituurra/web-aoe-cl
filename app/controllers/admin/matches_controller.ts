@@ -1,5 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import matchService from '#services/match_service'
+import matchService, { isTransient } from '#services/match_service'
 import playerService from '#services/player_service'
 
 export default class AdminMatchesController {
@@ -9,8 +9,8 @@ export default class AdminMatchesController {
     return inertia.render('Admin/Matches', {
       matches: matches.map((m) => ({
         gameNumber: m.game_number,
-        mode: m.mode,
         map: m.map,
+        format: `${m.team1.length}v${m.team2.length}`,
         status: m.status,
         winner: m.winner,
         team1: m.team1.map((p) => p.name),
@@ -36,18 +36,23 @@ export default class AdminMatchesController {
     const match = await matchService.findByNumber(gameNumber)
     if (!match) return response.notFound('Partida no encontrada.')
 
-    if (match.elo_changes) {
-      await playerService.revertRatings(match.elo_changes, match.mode)
+    // Las partidas de prueba nunca movieron el ELO real: corregirlas no debe
+    // moverlo tampoco, solo cambia el resultado que se muestra.
+    const touchesElo = !isTransient(match)
+
+    if (touchesElo && match.elo_changes) {
+      await playerService.revertRatings(match.elo_changes)
     }
 
-    const eloChanges = await playerService.updateRatings(
-      winner,
-      match.team1.map((p) => p.id),
-      match.team2.map((p) => p.id),
-      match.mode
-    )
+    const eloChanges = touchesElo
+      ? await playerService.updateRatings(
+          winner,
+          match.team1.map((p) => p.id),
+          match.team2.map((p) => p.id)
+        )
+      : {}
 
-    await matchService.setWinner(gameNumber, winner, eloChanges, player!.userId)
+    await matchService.overrideResult(gameNumber, winner, eloChanges, player!.userId)
 
     return response.redirect().back()
   }
@@ -58,8 +63,8 @@ export default class AdminMatchesController {
     const match = await matchService.findByNumber(gameNumber)
     if (!match) return response.notFound('Partida no encontrada.')
 
-    if (match.elo_changes) {
-      await playerService.revertRatings(match.elo_changes, match.mode)
+    if (!isTransient(match) && match.elo_changes) {
+      await playerService.revertRatings(match.elo_changes)
     }
 
     await matchService.reopen(gameNumber)

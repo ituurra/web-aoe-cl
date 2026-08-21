@@ -4,7 +4,7 @@ import AdminLayout from '~/layouts/AdminLayout.vue'
 
 interface AdminMatch {
   gameNumber: number
-  mode: 'solo' | 'team'
+  format: string
   map: string
   status: 'ongoing' | 'completed' | 'reverted'
   winner: number | null
@@ -38,6 +38,7 @@ function reopen(gameNumber: number) {
           <tr class="text-left text-parchment-300">
             <th class="w-20 py-2 font-medium">#</th>
             <th class="py-2 font-medium">Equipos</th>
+            <th class="w-24 py-2 font-medium">Formato</th>
             <th class="w-32 py-2 font-medium">Mapa</th>
             <th class="w-28 py-2 font-medium">Estado</th>
             <th class="w-56 py-2 font-medium">Corregir</th>
@@ -65,6 +66,7 @@ function reopen(gameNumber: number) {
               </div>
             </td>
 
+            <td class="py-2 text-parchment-300">{{ match.format }}</td>
             <td class="py-2 text-parchment-100">{{ match.map }}</td>
 
             <td class="py-2 text-parchment-300">
@@ -109,7 +111,7 @@ function reopen(gameNumber: number) {
           </tr>
 
           <tr v-if="!matches.length">
-            <td colspan="5" class="py-8 text-center text-parchment-300">
+            <td colspan="6" class="py-8 text-center text-parchment-300">
               Todavía no hay partidas.
             </td>
           </tr>

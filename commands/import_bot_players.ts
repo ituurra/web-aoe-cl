@@ -4,7 +4,7 @@ import type { CommandOptions } from '@adonisjs/core/types/ace'
 /**
  * Trae los jugadores del bot de Discord a la web, con su ELO.
  *
- * El bot ya guardaba el id de Discord de cada jugador y su elo_solo/elo_team.
+ * El bot ya guardaba el id de Discord de cada jugador y su elo_team.
  * Como la web ahora identifica a la gente por ese mismo id, los datos se
  * copian tal cual y la liga arranca con el historial y el rating que ya tenian.
  *
@@ -26,7 +26,7 @@ export default class ImportBotPlayers extends BaseCommand {
   declare dryRun: boolean
 
   async run() {
-    const mongoose = (await import('mongoose')).default
+    const { default: mongoose } = await import('mongoose')
     const { Player, DEFAULT_ELO } = await import('#models/player')
 
     const conexion = mongoose.connection
@@ -52,20 +52,19 @@ export default class ImportBotPlayers extends BaseCommand {
       const userId = String(bot.userId)
       const yaEsta = await Player.findOne({ userId }).lean()
 
-      const eloSolo = bot.elo_solo ?? DEFAULT_ELO
-      const eloTeam = bot.elo_team ?? DEFAULT_ELO
+      // La liga tiene un solo rating y se juega por equipos: se hereda el
+      // elo_team del bot. Su elo_solo (1v1) ya no tiene donde aplicarse.
+      const elo = bot.elo_team ?? DEFAULT_ELO
       const nombre = bot.displayName ?? bot.playerName ?? userId
 
       if (yaEsta) {
         existentes++
-        this.logger.info(
-          `  = ${nombre} ya existe en la web (${yaEsta.elo_solo}/${yaEsta.elo_team}), no se toca`
-        )
+        this.logger.info(`  = ${nombre} ya existe en la web (${yaEsta.elo_team}), no se toca`)
         continue
       }
 
       nuevos++
-      this.logger.info(`  + ${nombre.padEnd(14)} ${eloSolo}/${eloTeam}`)
+      this.logger.info(`  + ${nombre.padEnd(14)} ${elo}`)
 
       if (this.dryRun) continue
 
@@ -73,8 +72,7 @@ export default class ImportBotPlayers extends BaseCommand {
         userId,
         displayName: nombre,
         avatar: null,
-        elo_solo: eloSolo,
-        elo_team: eloTeam,
+        elo_team: elo,
         isAdmin: false,
         isTestUser: false,
         createdAt: new Date(),

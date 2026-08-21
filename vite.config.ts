@@ -28,6 +28,12 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     allowedHosts: renderHost ? [renderHost] : ['localhost'],
+
+    watch: {
+      // Carpetas que no son de la app: si se vigilan, cualquier escritura de
+      // una herramienta recarga la pagina entera en medio de una prueba.
+      ignored: ['**/.claude/**', '**/.git/**', '**/tmp/**'],
+    },
   },
 
   preview: {
