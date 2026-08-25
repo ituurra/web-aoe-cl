@@ -1,0 +1,59 @@
+# Definicion del servicio para Render (Blueprint).
+#
+# Existe porque Render NO deja cambiar el runtime de un servicio desde su panel:
+# un servicio creado como "Node" se queda como Node para siempre. Con este
+# archivo se crea el servicio ya en Docker, que es lo que hace falta para que el
+# analizador de repeticiones (Python + mgz) funcione en el servidor.
+#
+# Como usarlo: en Render, New > Blueprint, elige este repositorio y confirma.
+# Las variables marcadas con "sync: false" te las pedira al crear el servicio;
+# los valores estan en DESPLIEGUE.md.
+
+services:
+  - type: web
+    name: aoe2-ranked-chile
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    branch: main
+    healthCheckPath: /
+    envVars:
+      # Las tres imprescindibles.
+      - key: MONGO_URI
+        sync: false
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
+
+      # Discord: sin esto solo se puede entrar con el login de prueba.
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: ADMIN_DISCORD_IDS
+        sync: false
+
+      # Nunca en true fuera de tu maquina: deja entrar como cualquiera.
+      - key: ALLOW_DEV_LOGIN
+        value: 'false'
+
+  # Reintenta las repeticiones que el juego todavia no habia publicado cuando
+  # se reporto el resultado. Cada seis horas es de sobra.
+  - type: cron
+    name: aoe2-repeticiones
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    branch: main
+    schedule: '0 */6 * * *'
+    dockerCommand: node ace fetch:replays
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        sync: false

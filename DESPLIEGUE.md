@@ -96,14 +96,36 @@ Sirve cualquier servicio que acepte un `Dockerfile` (Render, Railway, Fly.io, un
 VPS). Con **Render**:
 
 1. Sube el proyecto a GitHub.
-2. En Render: **New → Web Service** y elige el repositorio.
-3. En **Language** elige **Docker**. Render encuentra el `Dockerfile` solo; no
-   toques los comandos de build ni de arranque, ya están dentro.
-4. Rellena las variables de entorno (siguiente apartado).
-5. Despliega.
+2. En Render: **New → Blueprint**, elige el repositorio y confirma. El
+   `render.yaml` del proyecto crea el servicio ya en Docker y, de paso, el cron
+   de repeticiones. Te irá pidiendo las variables.
+
+También puedes hacerlo a mano con **New → Web Service** eligiendo **Docker** en
+**Language**; en ese caso deja vacíos los comandos de build y arranque, ya están
+en el `Dockerfile`.
 
 La primera construcción tarda varios minutos: instala Node, Python y compila.
 Las siguientes son más rápidas.
+
+> **Un servicio ya creado no se puede pasar a Docker desde el panel.** Render no
+> lo permite: el runtime se elige al crear el servicio y su documentación dice
+> que cambiarlo solo es posible por API o Blueprint. Si tienes uno funcionando
+> como Node, lo práctico es crear otro con el Blueprint y apuntarlo a la misma
+> base de datos; cuando responda bien, borras el viejo.
+
+#### Mientras tanto: analizar repeticiones desde tu PC
+
+Si el servicio sigue como Node, la web funciona entera salvo el análisis de
+repeticiones, que necesita Python. No hace falta esperar: el comando lee y
+escribe en la base, así que puedes ejecutarlo **en tu máquina apuntando a la
+base de producción** y el resultado aparece en la web para todos.
+
+```bash
+MONGO_URI="<la cadena de producción>" node ace fetch:replays
+```
+
+Las repeticiones siguen disponibles unos dos meses en los servidores del juego,
+así que no corre prisa.
 
 ### 4. Variables de entorno
 
