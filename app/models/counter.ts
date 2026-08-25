@@ -12,4 +12,6 @@ const counterSchema = new mongoose.Schema<CounterDocument>({
   seq: { type: Number, default: 0 },
 })
 
-export const Counter = mongoose.model<CounterDocument>('Counter', counterSchema, 'counters')
+export const Counter =
+  (mongoose.models.Counter as mongoose.Model<CounterDocument>) ??
+  mongoose.model<CounterDocument>('Counter', counterSchema, 'counters')

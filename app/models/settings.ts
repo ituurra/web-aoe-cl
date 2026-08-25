@@ -70,4 +70,6 @@ const settingsSchema = new mongoose.Schema<SettingsDocument>({
   room: { type: mongoose.Schema.Types.Mixed, default: () => ({ ...DEFAULT_ROOM_CONFIG }) },
 })
 
-export const Settings = mongoose.model<SettingsDocument>('Settings', settingsSchema, 'settings')
+export const Settings =
+  (mongoose.models.Settings as mongoose.Model<SettingsDocument>) ??
+  mongoose.model<SettingsDocument>('Settings', settingsSchema, 'settings')

@@ -30,6 +30,36 @@ export default class AdminPlayersController {
     return response.redirect().back()
   }
 
+  /**
+   * Guarda el id de perfil de AoE2 de un jugador.
+   *
+   * Es lo que permite que la web encuentre sola sus partidas en la API del
+   * juego y baje la repeticion sin que nadie la suba. Se saca de la URL del
+   * perfil oficial del jugador.
+   */
+  async setAoeProfile({ request, response, session }: HttpContext) {
+    const userId = request.input('userId')
+    const raw = String(request.input('aoeProfileId') ?? '').trim()
+
+    const target = await playerService.findById(userId)
+    if (!target) return response.notFound('Jugador no encontrado.')
+
+    // Vaciar el campo es una operacion valida: deja de buscarle partidas.
+    if (raw === '') {
+      await Player.updateOne({ userId }, { $set: { aoeProfileId: null } })
+      return response.redirect().back()
+    }
+
+    const profileId = Number(raw)
+    if (!Number.isInteger(profileId) || profileId <= 0) {
+      session.flash('error', 'El id de perfil de AoE2 es un número, el que sale en su perfil.')
+      return response.redirect().back()
+    }
+
+    await Player.updateOne({ userId }, { $set: { aoeProfileId: profileId } })
+    return response.redirect().back()
+  }
+
   async toggleAdmin({ request, response, session, player }: HttpContext) {
     const userId = request.input('userId')
 

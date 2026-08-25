@@ -9,6 +9,8 @@ export interface PlayerDTO {
   avatar: string | null
   profileUrl: string | null
   elo: number
+  /** Id de perfil de AoE2, para buscar sus partidas en la API del juego. */
+  aoeProfileId: number | null
   isAdmin: boolean
   isTestUser: boolean
 }
@@ -20,6 +22,7 @@ class PlayerService {
     avatar?: string | null
     profileUrl?: string | null
     elo_team?: number
+    aoeProfileId?: number | null
     isAdmin?: boolean
     isTestUser?: boolean
   }): PlayerDTO {
@@ -29,6 +32,7 @@ class PlayerService {
       avatar: player.avatar ?? null,
       profileUrl: player.profileUrl ?? null,
       elo: player.elo_team ?? DEFAULT_ELO,
+      aoeProfileId: player.aoeProfileId ?? null,
       isAdmin: player.isAdmin ?? false,
       isTestUser: player.isTestUser ?? false,
     }

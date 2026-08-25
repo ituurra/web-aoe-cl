@@ -1,0 +1,12 @@
+# Analisis de las repeticiones de AoE2 que suben los administradores.
+# Lo usa scripts/parse_replay.py, que la web llama por subproceso.
+#
+# No es el mgz de PyPI sino un fork, y es a proposito: AoE2 DE cambia el
+# formato de las repeticiones en cada parche, y el paquete oficial se quedo en
+# save_version 66.6 (su repositorio no recibe commits desde marzo de 2026). Las
+# repeticiones actuales son save 68 y solo las lee este fork.
+#
+# Va fijado a un commit y no a una rama para que nadie cambie el codigo bajo
+# nuestros pies. Para actualizarlo: revisar los commits nuevos del fork (o
+# volver al oficial si retoma el mantenimiento) y cambiar el hash de aqui.
+mgz @ git+https://github.com/CliveUnger/aoc-mgz@467911c491dfbe44c3347d3350b71e11d8d55d3b

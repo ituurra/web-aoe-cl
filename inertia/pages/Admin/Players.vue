@@ -8,6 +8,7 @@ interface AdminPlayer {
   displayName: string
   avatar: string | null
   elo: number
+  aoeProfileId: number | null
   isAdmin: boolean
   isTestUser: boolean
 }
@@ -22,14 +23,31 @@ const props = defineProps<{
 const page = usePage()
 const me = computed(() => page.props.player as any)
 
-const edits = reactive<Record<string, { elo: number }>>(
-  Object.fromEntries(props.players.map((p) => [p.userId, { elo: p.elo }]))
+const edits = reactive<Record<string, { elo: number; aoeProfileId: string }>>(
+  Object.fromEntries(
+    props.players.map((p) => [
+      p.userId,
+      { elo: p.elo, aoeProfileId: p.aoeProfileId === null ? '' : String(p.aoeProfileId) },
+    ])
+  )
 )
 
 const queuedIds = computed(() => new Set(props.queue.team.map((p) => p.userId)))
 
 function setElo(userId: string) {
   router.post('/admin/players/elo', { userId, elo: edits[userId].elo }, { preserveScroll: true })
+}
+
+/**
+ * Guarda el id de perfil de AoE2, que es lo que permite bajar sus repeticiones
+ * solas. Vaciar el campo también vale: deja de buscárselas.
+ */
+function setAoeProfile(userId: string) {
+  router.post(
+    '/admin/players/aoe-profile',
+    { userId, aoeProfileId: edits[userId].aoeProfileId },
+    { preserveScroll: true }
+  )
 }
 
 function toggleAdmin(userId: string) {
@@ -61,6 +79,9 @@ function deletePlayer(userId: string) {
           <tr class="text-left text-parchment-300">
             <th class="py-2 font-medium">Jugador</th>
             <th class="w-40 py-2 font-medium">ELO</th>
+            <th class="w-48 py-2 font-medium" title="Id del perfil de Age of Empires II">
+              Perfil AoE2
+            </th>
             <th class="w-48 py-2 font-medium">Acciones</th>
           </tr>
         </thead>
@@ -97,6 +118,25 @@ function deletePlayer(userId: string) {
                   type="button"
                   class="text-xs text-bronze-400 hover:underline"
                   @click="setElo(p.userId)"
+                >
+                  Guardar
+                </button>
+              </div>
+            </td>
+
+            <td class="py-2">
+              <div class="flex items-center gap-1">
+                <input
+                  v-model="edits[p.userId].aoeProfileId"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="290617"
+                  class="aoe-input w-24 py-1"
+                />
+                <button
+                  type="button"
+                  class="text-xs text-bronze-400 hover:underline"
+                  @click="setAoeProfile(p.userId)"
                 >
                   Guardar
                 </button>

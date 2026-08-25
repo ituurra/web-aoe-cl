@@ -16,4 +16,6 @@ const mapSchema = new mongoose.Schema<MapDocument>({
   civ_rating: { type: mongoose.Schema.Types.Mixed, default: {} },
 })
 
-export const GameMap = mongoose.model<MapDocument>('Map', mapSchema, 'maps')
+export const GameMap =
+  (mongoose.models.Map as mongoose.Model<MapDocument>) ??
+  mongoose.model<MapDocument>('Map', mapSchema, 'maps')

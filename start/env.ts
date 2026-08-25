@@ -64,4 +64,13 @@ export default await Env.create(new URL('../', import.meta.url), {
   |----------------------------------------------------------
   */
   ALLOW_DEV_LOGIN: Env.schema.boolean(),
+
+  /*
+  |----------------------------------------------------------
+  | Interprete de Python que analiza las repeticiones subidas.
+  | Vacio = el del entorno virtual .venv del proyecto, y si no
+  | existe, el "python" del sistema.
+  |----------------------------------------------------------
+  */
+  PYTHON_BIN: Env.schema.string.optional(),
 })

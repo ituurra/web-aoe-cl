@@ -1,0 +1,14 @@
+node_modules
+build
+tmp
+.venv
+.git
+.github
+storage
+*.aoe2record
+.env
+.env.local
+.env.production.local
+.env.development.local
+public/assets
+npm-debug.log

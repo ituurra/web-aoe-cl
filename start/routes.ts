@@ -17,6 +17,7 @@ const QueueController = () => import('#controllers/queue_controller')
 const MatchController = () => import('#controllers/match_controller')
 const RankingController = () => import('#controllers/ranking_controller')
 const StatsController = () => import('#controllers/stats_controller')
+const SessionController = () => import('#controllers/session_controller')
 const ProfileController = () => import('#controllers/profile_controller')
 const AdminMapsController = () => import('#controllers/admin/maps_controller')
 const AdminPlayersController = () => import('#controllers/admin/players_controller')
@@ -34,6 +35,8 @@ router.post('/auth/logout', [AuthController, 'logout']).as('logout')
 
 router.get('/rankings', [RankingController, 'index']).as('rankings')
 router.get('/stats', [StatsController, 'index']).as('stats')
+router.get('/jornada', [SessionController, 'show']).as('session')
+router.get('/jornada/:day', [SessionController, 'show'])
 router.get('/players/:userId', [ProfileController, 'show']).as('profile')
 
 router
@@ -45,9 +48,21 @@ router
     router.post('/queue/start', [QueueController, 'start'])
 
     router.get('/matches/:gameNumber', [MatchController, 'show']).as('match')
+    router.get('/matches/:gameNumber/stats', [MatchController, 'stats']).as('match.stats')
+    router.get('/lobbies', [MatchController, 'lobbies'])
     router.post('/matches/:gameNumber/report', [MatchController, 'report'])
   })
   .use(middleware.auth())
+
+// La repeticion la sube solo un administrador: analizarla reescribe datos de
+// una partida ya cerrada, y con ocho jugadores subiendo su copia se pisarian.
+router
+  .group(() => {
+    router.post('/matches/:gameNumber/replay', [MatchController, 'uploadReplay'])
+    router.post('/matches/:gameNumber/replay/delete', [MatchController, 'deleteReplay'])
+    router.post('/matches/:gameNumber/replay/fetch', [MatchController, 'fetchReplay'])
+  })
+  .use([middleware.auth(), middleware.admin()])
 
 router
   .group(() => {
@@ -68,6 +83,7 @@ router
 
     router.get('/players', [AdminPlayersController, 'index']).as('admin.players')
     router.post('/players/elo', [AdminPlayersController, 'setElo'])
+    router.post('/players/aoe-profile', [AdminPlayersController, 'setAoeProfile'])
     router.post('/players/toggle-admin', [AdminPlayersController, 'toggleAdmin'])
     router.post('/players/kick', [AdminPlayersController, 'kickFromQueue'])
     router.post('/players/delete', [AdminPlayersController, 'deletePlayer'])

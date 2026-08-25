@@ -49,6 +49,13 @@ function logout() {
             Clasificación
           </Link>
           <Link
+            href="/jornada"
+            class="rounded-sm px-3 py-1.5 transition hover:bg-stone-700"
+            :class="isActive('/jornada') ? 'text-bronze-400' : 'text-parchment-200'"
+          >
+            Jornada
+          </Link>
+          <Link
             href="/stats"
             class="rounded-sm px-3 py-1.5 transition hover:bg-stone-700"
             :class="isActive('/stats') ? 'text-bronze-400' : 'text-parchment-200'"

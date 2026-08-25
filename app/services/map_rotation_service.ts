@@ -8,6 +8,7 @@
 */
 
 import { GameMap } from '#models/map'
+import { MAP_ROTATION_STATE, readState, writeState } from '#models/app_state'
 
 export interface SelectedMap {
   name: string
@@ -53,12 +54,36 @@ class MapRotationService {
   private forcedMap: string | null = null
   private lastSelectedMap: string | null = null
 
+  /**
+   * Recupera de Mongo lo que se guardo antes del ultimo reinicio.
+   *
+   * Sin esto, reiniciar borraba el mapa que un admin habia forzado y hacia que
+   * el siguiente sorteo pudiera repetir el mapa recien jugado.
+   */
+  async hydrate(): Promise<void> {
+    const saved = await readState<{ forcedMap: string | null; lastSelectedMap: string | null }>(
+      MAP_ROTATION_STATE
+    )
+    if (!saved) return
+
+    this.forcedMap = saved.forcedMap ?? null
+    this.lastSelectedMap = saved.lastSelectedMap ?? null
+  }
+
+  private persist(): void {
+    void writeState(MAP_ROTATION_STATE, {
+      forcedMap: this.forcedMap,
+      lastSelectedMap: this.lastSelectedMap,
+    })
+  }
+
   getForcedMap() {
     return this.forcedMap
   }
 
   setForcedMap(name: string | null) {
     this.forcedMap = name
+    this.persist()
   }
 
   getLastSelectedMap() {
@@ -87,6 +112,7 @@ class MapRotationService {
       if (forced) {
         await GameMap.updateOne({ name: forced.name }, { $inc: { chosen_times: 1 } })
         this.lastSelectedMap = forced.name
+        this.persist()
         return { name: forced.name, civRating: forced.civ_rating ?? {} }
       }
     }
@@ -95,6 +121,8 @@ class MapRotationService {
 
     await GameMap.updateOne({ name: selected.name }, { $inc: { chosen_times: 1 } })
     this.lastSelectedMap = selected.name
+    this.persist()
+
     return { name: selected.name, civRating: selected.civ_rating ?? {} }
   }
 

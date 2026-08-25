@@ -1,6 +1,6 @@
 import { Counter, GAME_NUMBER_COUNTER } from '#models/counter'
 import { Match } from '#models/match'
-import type { EloChange, MatchPlayer } from '#models/match'
+import type { EloChange, MatchPlayer, ReplayStats } from '#models/match'
 import type { RoomConfig } from '#models/settings'
 
 interface NewMatch {
@@ -20,6 +20,8 @@ export interface MatchData {
   elo_changes: Record<string, EloChange> | null
   room_config: RoomConfig | null
   reportedBy: string | null
+  /** Datos de la repeticion de AoE2. Todavia nada los escribe (ver ReplayStats). */
+  replay?: ReplayStats | null
   createdAt: Date
   finishedAt: Date | null
   /** Solo las partidas de prueba: viven en memoria y no tocan el ELO real. */

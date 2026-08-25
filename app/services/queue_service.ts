@@ -17,6 +17,7 @@ import type { QueuedPlayer } from '#services/team_balance_service'
 import type { MatchPlayer } from '#models/match'
 import { assignCivs } from '#services/civ_assignment_service'
 import type { CivAssignment } from '#services/civ_assignment_service'
+import { QUEUE_STATE, readState, writeState } from '#models/app_state'
 import lobbyService, { colorForSlot } from '#services/lobby_service'
 import mapRotationService from '#services/map_rotation_service'
 import matchService from '#services/match_service'
@@ -36,6 +37,22 @@ export interface QueueState {
 
 class QueueService {
   private queue: QueueEntry[] = []
+
+  /**
+   * La cola vive en memoria y se copia a Mongo en cada cambio.
+   *
+   * En memoria porque se lee en cada peticion y en cada aviso por SSE; copiada
+   * a Mongo porque si no, un reinicio a mitad de armado la borraba y habia que
+   * volver a juntar a los ocho. Al arrancar se recupera de ahi (ver hydrate).
+   */
+  async hydrate(): Promise<void> {
+    const saved = await readState<QueueEntry[]>(QUEUE_STATE)
+    if (Array.isArray(saved)) this.queue = saved
+  }
+
+  private async persist(): Promise<void> {
+    await writeState(QUEUE_STATE, this.queue)
+  }
 
   /** Serializa una entrada en cola sin exponer detalles internos. */
   private serialize(entry: QueueEntry) {
@@ -85,6 +102,7 @@ class QueueService {
       isTestUser: player.isTestUser ?? false,
     })
 
+    await this.persist()
     this.broadcastState()
   }
 
@@ -98,6 +116,7 @@ class QueueService {
     if (index === -1) return false
 
     this.queue.splice(index, 1)
+    void this.persist()
     this.broadcastState()
     return true
   }
@@ -109,6 +128,7 @@ class QueueService {
 
   reset() {
     this.queue = []
+    void this.persist()
   }
 
   /**
@@ -192,6 +212,7 @@ class QueueService {
     } catch (error) {
       // Si algo falla, los jugadores vuelven a la cola en vez de perderse.
       this.queue = players
+      void this.persist()
       throw error
     }
   }

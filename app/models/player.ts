@@ -16,6 +16,12 @@ export interface PlayerDocument extends mongoose.Document {
   avatar: string | null
   profileUrl: string | null
   elo_team: number
+  /**
+   * Id de perfil de Age of Empires II DE, el numero que sale en la URL de su
+   * perfil oficial. Con el se busca la partida en la API del juego para bajar
+   * la repeticion sin que nadie la suba a mano.
+   */
+  aoeProfileId: number | null
   isAdmin: boolean
   isTestUser: boolean
   createdAt: Date
@@ -27,9 +33,12 @@ const playerSchema = new mongoose.Schema<PlayerDocument>({
   avatar: { type: String, default: null },
   profileUrl: { type: String, default: null },
   elo_team: { type: Number, default: DEFAULT_ELO },
+  aoeProfileId: { type: Number, default: null },
   isAdmin: { type: Boolean, default: false },
   isTestUser: { type: Boolean, default: false },
   createdAt: { type: Date, default: () => new Date() },
 })
 
-export const Player = mongoose.model<PlayerDocument>('Player', playerSchema, 'players')
+export const Player =
+  (mongoose.models.Player as mongoose.Model<PlayerDocument>) ??
+  mongoose.model<PlayerDocument>('Player', playerSchema, 'players')

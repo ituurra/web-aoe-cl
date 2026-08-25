@@ -3,6 +3,14 @@ node_modules
 build
 tmp
 
+# Entorno de Python que analiza las repeticiones (ver requirements.txt)
+.venv
+
+# Repeticiones subidas por los administradores y cualquier .aoe2record suelto:
+# pesan varios MB cada una y no son parte del codigo
+storage
+*.aoe2record
+
 # Secrets
 .env
 .env.local
@@ -23,3 +31,7 @@ yarn-error.log
 
 # Platform specific
 .DS_Store
+
+# Ajustes personales de Claude Code (permisos de cada uno) y sus temporales
+.claude/settings.local.json
+.claude/*.tmp.*

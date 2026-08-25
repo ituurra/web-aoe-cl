@@ -4,6 +4,7 @@ import { Transmit } from '@adonisjs/transmit-client'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppLayout from '~/layouts/AppLayout.vue'
 import RoomConfigCard from '~/components/RoomConfigCard.vue'
+import LobbyBrowser from '~/components/LobbyBrowser.vue'
 import type { RoomConfig } from '~/components/RoomConfigCard.vue'
 import { playDefeat } from '~/lib/sound'
 
@@ -34,6 +35,8 @@ const props = defineProps<{
     roomConfig: RoomConfig
   }
   canReport: boolean
+  /** La partida ya terminó: hay post-partida que mirar. */
+  hasStats: boolean
 }>()
 
 const format = computed(() => `${props.match.team1.length}v${props.match.team2.length}`)
@@ -309,6 +312,8 @@ function report(winner: number) {
         </figure>
 
         <RoomConfigCard :config="match.roomConfig" :format="format" />
+
+        <LobbyBrowser v-if="match.status === 'ongoing'" />
       </div>
     </div>
 
@@ -336,6 +341,25 @@ function report(winner: number) {
           Cancelar partida
         </button>
       </div>
+    </section>
+
+    <!-- Post-partida. Aparece en cuanto hay resultado: es lo que queda para
+         mirar cuando el panel de reporte ya desaparecio. -->
+    <section
+      v-if="hasStats"
+      class="aoe-panel mt-5 flex flex-wrap items-center justify-between gap-4 px-6 py-5"
+    >
+      <div>
+        <h3 class="aoe-section-title">Estadísticas de la partida</h3>
+        <p class="mt-2 text-sm text-parchment-300">
+          Cómo llegaba cada uno, el cara a cara entre los dos equipos y qué tan parejo
+          resultó el cruce.
+        </p>
+      </div>
+
+      <Link :href="`/matches/${match.gameNumber}/stats`" class="aoe-button">
+        Ver estadísticas
+      </Link>
     </section>
   </AppLayout>
 </template>
