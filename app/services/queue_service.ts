@@ -27,6 +27,8 @@ export interface QueueEntry extends QueuedPlayer {
   displayName: string
   avatar: string | null
   isTestUser: boolean
+  /** Fecha en que entro a la cola, para no dejar jugadores ausentes esperando para siempre. */
+  joinedAt: string
 }
 
 export interface QueueState {
@@ -37,6 +39,10 @@ export interface QueueState {
 
 class QueueService {
   private queue: QueueEntry[] = []
+  private expiryTimer: NodeJS.Timeout | null = null
+
+  /** Una hora es el maximo que un jugador puede permanecer en espera. */
+  private static readonly MAX_WAIT_MS = 60 * 60 * 1000
 
   /**
    * La cola vive en memoria y se copia a Mongo en cada cambio.
@@ -47,7 +53,25 @@ class QueueService {
    */
   async hydrate(): Promise<void> {
     const saved = await readState<QueueEntry[]>(QUEUE_STATE)
-    if (Array.isArray(saved)) this.queue = saved
+    if (Array.isArray(saved)) {
+      // Las entradas guardadas antes de introducir este campo no tienen una
+      // hora fiable. Se les empieza a contar desde el reinicio, en vez de
+      // expulsarlas de inmediato.
+      const now = new Date().toISOString()
+      let needsPersist = false
+
+      this.queue = saved.map((entry) => {
+        if (Number.isFinite(Date.parse(entry.joinedAt))) return entry
+
+        needsPersist = true
+        return { ...entry, joinedAt: now }
+      })
+
+      if (needsPersist) await this.persist()
+    }
+
+    await this.removeExpiredPlayers()
+    this.scheduleExpiry()
   }
 
   private async persist(): Promise<void> {
@@ -84,6 +108,46 @@ class QueueService {
     transmit.broadcast('queue', { state: this.getState() } as any)
   }
 
+  /** Programa la siguiente expiracion exacta, sin hacer polling constante. */
+  private scheduleExpiry() {
+    if (this.expiryTimer) clearTimeout(this.expiryTimer)
+
+    const nextExpiry = this.queue.reduce<number | null>((earliest, entry) => {
+      const joinedAt = Date.parse(entry.joinedAt)
+      const expiry = Number.isFinite(joinedAt) ? joinedAt + QueueService.MAX_WAIT_MS : Date.now()
+
+      return earliest === null || expiry < earliest ? expiry : earliest
+    }, null)
+
+    if (nextExpiry === null) {
+      this.expiryTimer = null
+      return
+    }
+
+    // El minimo evita un bucle inmediato por redondeos de reloj.
+    this.expiryTimer = setTimeout(
+      () => {
+        void this.removeExpiredPlayers()
+      },
+      Math.max(1, nextExpiry - Date.now())
+    )
+    this.expiryTimer.unref()
+  }
+
+  /** Elimina y avisa a todos cuando uno o mas jugadores superan la hora. */
+  private async removeExpiredPlayers(): Promise<void> {
+    const limit = Date.now() - QueueService.MAX_WAIT_MS
+    const active = this.queue.filter((entry) => Date.parse(entry.joinedAt) > limit)
+
+    if (active.length !== this.queue.length) {
+      this.queue = active
+      await this.persist()
+      this.broadcastState()
+    }
+
+    this.scheduleExpiry()
+  }
+
   async join(userId: string) {
     const player = await playerService.findById(userId)
     if (!player) throw new Error('Debes registrarte antes de entrar a la cola.')
@@ -100,10 +164,12 @@ class QueueService {
       displayName: player.displayName,
       avatar: player.avatar ?? null,
       isTestUser: player.isTestUser ?? false,
+      joinedAt: new Date().toISOString(),
     })
 
     await this.persist()
     this.broadcastState()
+    this.scheduleExpiry()
   }
 
   /** Si la cola tiene un tamano con el que se puede jugar. */
@@ -118,6 +184,7 @@ class QueueService {
     this.queue.splice(index, 1)
     void this.persist()
     this.broadcastState()
+    this.scheduleExpiry()
     return true
   }
 
@@ -129,6 +196,7 @@ class QueueService {
   reset() {
     this.queue = []
     void this.persist()
+    this.scheduleExpiry()
   }
 
   /**
@@ -213,6 +281,7 @@ class QueueService {
       // Si algo falla, los jugadores vuelven a la cola en vez de perderse.
       this.queue = players
       void this.persist()
+      this.scheduleExpiry()
       throw error
     }
   }

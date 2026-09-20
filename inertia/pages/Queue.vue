@@ -62,6 +62,10 @@ function leave() {
   router.post('/queue/leave', {}, { preserveScroll: true })
 }
 
+function kick(userId: string) {
+  router.post('/admin/players/kick', { userId }, { preserveScroll: true })
+}
+
 function start() {
   router.post('/queue/start', {}, { preserveScroll: true })
 }
@@ -159,6 +163,16 @@ onBeforeUnmount(() => {
             </span>
 
             <span class="font-heading text-sm text-bronze-400">{{ entry.elo }}</span>
+
+            <button
+              v-if="me?.isAdmin && entry.userId !== me?.userId"
+              type="button"
+              class="aoe-button-outline px-2 py-1 text-xs"
+              :aria-label="`Sacar a ${entry.displayName} de la cola`"
+              @click="kick(entry.userId)"
+            >
+              &times;
+            </button>
           </li>
 
           <!-- Huecos libres: se ve cuanta gente falta sin tener que contar. -->
